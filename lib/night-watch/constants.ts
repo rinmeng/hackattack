@@ -58,6 +58,8 @@ export const SONAR_MAX_SCAN_BINS = 40;
 export const SONAR_PEAK_SEARCH_BINS = 3;
 /** Sensor page sonar view: bins shown either side of the tone's peak. */
 export const SONAR_SCOPE_BINS = 30;
+/** How often the on-device sonar detector checks a frame. */
+export const SONAR_TICK_MS = 20;
 /** Speed of sound in m/s, for the Doppler readout: shift = 2 v f0 / c. */
 export const SPEED_OF_SOUND = 343;
 
@@ -91,7 +93,8 @@ export const MAD_FLOOR: Record<NwFeature, number> = {
   rms_peak: 1.5,
   band_mid: 1.5,
   flux: 0.02,
-  // Still room: motion is 0, so this sets the trigger. z 4 ≈ 3 bins ≈ 0.33 m/s.
+  // motion = gated sonar frames per 100 ms (0 when still); z 4 ≈ 3 frames, i.e. about
+  // 220 ms of sustained, noise-free, one-direction motion.
   motion: 0.5,
 };
 /**

@@ -14,7 +14,7 @@ export function binOf(hz: number, sampleRate: number, fftSize: number): number {
   return Math.round(hz / (sampleRate / fftSize));
 }
 
-function peakNear(freqDb: Float32Array, bin: number): number {
+export function peakNear(freqDb: Float32Array, bin: number): number {
   let best = bin;
   for (let i = bin - SONAR_PEAK_SEARCH_BINS; i <= bin + SONAR_PEAK_SEARCH_BINS; i++) {
     if (i > 0 && i < freqDb.length && freqDb[i] > freqDb[best]) best = i;

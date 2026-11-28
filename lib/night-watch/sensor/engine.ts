@@ -23,27 +23,20 @@ import {
   RETRY_MAX_MS,
   SONAR_CALIBRATION_MS,
   SONAR_FFT_SIZE,
-  SONAR_MAX_SCAN_BINS,
   SONAR_MIN_SNR_DB,
   SONAR_SCOPE_BINS,
   SONAR_SETTLE_MS,
   SONAR_SWEEP_END_HZ,
   SONAR_SWEEP_START_HZ,
   SONAR_SWEEP_STEP_HZ,
+  SONAR_TICK_MS,
   SONAR_TONE_GAIN,
   TRACE_WINDOW_MS,
 } from '../constants';
 import { median, round } from '../stats';
+import { SonarDetector, sampleSonar, type SonarSample } from './detector';
 import { passiveFeatures } from './features';
-import {
-  binOf,
-  dopplerSpeed,
-  motionScore,
-  spectrumAround,
-  toneBandwidth,
-  toneSnr,
-  type Bandwidth,
-} from './sonar';
+import { binOf, spectrumAround, toneBandwidth, toneSnr, type Bandwidth } from './sonar';
 
 export type SensorStatus =
   'idle' | 'starting' | 'sweeping' | 'calibrating' | 'running' | 'stopped' | 'error';
@@ -140,6 +133,10 @@ export class SensorEngine {
   private toneHz: number | null = null;
   private calibration: Bandwidth = { left: 0, right: 0, leftFrac: 0, rightFrac: 0 };
   private calibrating = false;
+  private detector: SonarDetector | null = null;
+  private sonarTimer: ReturnType<typeof setInterval> | null = null;
+  /** Gated sonar results since the last 100 ms frame. */
+  private acc = { moving: 0, velocity: 0 };
   private frames: NwFrame[] = [];
   private liveQueue: NwLiveFrame[] = [];
   private liveTimer: ReturnType<typeof setInterval> | null = null;
@@ -365,17 +362,19 @@ export class SensorEngine {
     const rights: number[] = [];
     const leftFracs: number[] = [];
     const rightFracs: number[] = [];
+    const samples: SonarSample[] = [];
     const until = Date.now() + SONAR_CALIBRATION_MS;
     while (Date.now() < until && !this.stopped) {
       const buf = this.readSonar();
       if (buf) {
+        samples.push(sampleSonar(buf, best.hz, ctx.sampleRate, SONAR_FFT_SIZE));
         const bw = toneBandwidth(buf, binOf(best.hz, ctx.sampleRate, SONAR_FFT_SIZE));
         lefts.push(bw.left);
         rights.push(bw.right);
         leftFracs.push(bw.leftFrac);
         rightFracs.push(bw.rightFrac);
       }
-      await sleep(FRAME_INTERVAL_MS);
+      await sleep(SONAR_TICK_MS);
     }
     this.calibration = {
       left: median(lefts),
@@ -383,6 +382,11 @@ export class SensorEngine {
       leftFrac: median(leftFracs),
       rightFrac: median(rightFracs),
     };
+    this.detector = new SonarDetector(best.hz, ctx.sampleRate / SONAR_FFT_SIZE);
+    this.detector.calibrate(samples, Date.now());
+    this.acc = { moving: 0, velocity: 0 };
+    if (this.sonarTimer) clearInterval(this.sonarTimer);
+    this.sonarTimer = setInterval(() => this.sonarTick(), SONAR_TICK_MS);
     this.calibrating = false;
     this.emit({
       mode: 'sonar',
@@ -399,6 +403,22 @@ export class SensorEngine {
   // -------------------------------------------------------------------------
   // Frames and posting
   // -------------------------------------------------------------------------
+
+  /** Runs the gated detector every SONAR_TICK_MS (several times per 100 ms frame). */
+  private sonarTick() {
+    const ctx = this.ctx;
+    if (!ctx || !this.detector || this.toneHz === null || this.calibrating) return;
+    if (this.state.mode !== 'sonar') return;
+    const buf = this.readSonar();
+    if (!buf) return;
+    const r = this.detector.process(
+      sampleSonar(buf, this.toneHz, ctx.sampleRate, SONAR_FFT_SIZE),
+      Date.now()
+    );
+    if (r.moving) this.acc.moving++;
+    if (Math.abs(r.velocity) > Math.abs(this.acc.velocity))
+      this.acc.velocity = r.velocity;
+  }
 
   private tick() {
     const ctx = this.ctx;
@@ -420,18 +440,11 @@ export class SensorEngine {
       if (buf) {
         const toneBin = binOf(this.toneHz, ctx.sampleRate, SONAR_FFT_SIZE);
         const bw = toneBandwidth(buf, toneBin);
-        // An edge at the scan limit (≈4.4 m/s) is no person: a clap, knock or touch
-        // swamped the tone. Count it as no motion.
-        const swamped = bw.left >= SONAR_MAX_SCAN_BINS || bw.right >= SONAR_MAX_SCAN_BINS;
-        motion = swamped ? 0 : motionScore(bw, this.calibration);
-        // Signed: right of the peak (higher pitch) = toward, left = away.
-        // Fractional edges, so speed moves smoothly instead of in ~0.1 m/s steps.
-        const shiftBins =
-          Math.max(0, bw.rightFrac - this.calibration.rightFrac) -
-          Math.max(0, bw.leftFrac - this.calibration.leftFrac);
-        velocity = swamped
-          ? 0
-          : dopplerSpeed(shiftBins * (ctx.sampleRate / SONAR_FFT_SIZE), this.toneHz);
+        // Motion = sustained, gated frames from the detector since the last frame
+        // (noise frames never count); velocity = its strongest echo-energy reading.
+        motion = this.acc.moving;
+        velocity = this.acc.velocity;
+        this.acc = { moving: 0, velocity: 0 };
         const { db, center } = spectrumAround(buf, toneBin, SONAR_SCOPE_BINS);
         scope = {
           db,
@@ -627,6 +640,9 @@ export class SensorEngine {
 
   private teardown() {
     if (this.frameTimer) clearInterval(this.frameTimer);
+    if (this.sonarTimer) clearInterval(this.sonarTimer);
+    this.sonarTimer = null;
+    this.detector = null;
     if (this.postTimer) clearInterval(this.postTimer);
     if (this.liveTimer) clearInterval(this.liveTimer);
     this.frameTimer = null;
