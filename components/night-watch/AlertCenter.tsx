@@ -5,42 +5,35 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, BellOff, BellRing } from 'lucide-react';
 
 import { Text } from '@/components/Text';
-import { Badge, Button } from '@/components/ui';
+import { Button } from '@/components/ui';
 import { useNightWatchStream } from '@/hooks/use-night-watch-stream';
 import { useToast } from '@/hooks/use-toast';
-import { ALERT_FRESH_MS, ESCALATION_REPEAT_MS } from '@/lib/night-watch/constants';
 import { answerEvent } from '@/lib/night-watch/client-api';
+import { ALERT_FRESH_MS } from '@/lib/night-watch/constants';
 import { deviceNames } from '@/lib/night-watch/format';
 import type { NwEventRow } from '@/lib/types';
 
-const isOpenAlert = (e: NwEventRow) =>
-  e.tier !== 'log' &&
-  e.resolved_at === null &&
-  (e.status === 'pending' || e.status === 'escalated');
+const isUnanswered = (e: NwEventRow) => e.resolved_at === null && e.status === 'pending';
 
-/** Short Web Audio beep; escalations are louder, lower and repeat. */
-function beep(ctx: AudioContext, loud: boolean) {
-  const pattern = loud ? [0, 0.25, 0.5] : [0];
-  for (const offset of pattern) {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = loud ? 'square' : 'sine';
-    osc.frequency.value = loud ? 660 : 880;
-    const t = ctx.currentTime + offset;
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(loud ? 0.5 : 0.15, t + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(t);
-    osc.stop(t + 0.2);
-  }
+/** Short Web Audio beep. */
+function beep(ctx: AudioContext) {
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.frequency.value = 880;
+  const t = ctx.currentTime;
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(0.15, t + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(t);
+  osc.stop(t + 0.2);
 }
 
 /**
- * Turns new notify/escalate events into a toast, a browser notification and a beep.
- * Sound and notifications need a click first ("Enable alerts"), which also asks for
- * notification permission.
+ * Turns each new event into a "Was this you?" toast (with Yes / No), a browser
+ * notification and a beep. Sound and notifications need a click first ("Enable
+ * alerts"), which also asks for notification permission.
  */
 export function AlertCenter() {
   const { events, devices, serverTime, patchEvent } = useNightWatchStream();
@@ -51,8 +44,8 @@ export function AlertCenter() {
     NotificationPermission | 'unsupported' | null
   >(null);
   const audioRef = useRef<AudioContext | null>(null);
-  // Events already seen at this tier, so each alert fires once per tier.
-  const seenRef = useRef<Map<string, string> | null>(null);
+  // Events already alerted on, so each one alerts once.
+  const seenRef = useRef<Set<string> | null>(null);
 
   useEffect(() => {
     return () => {
@@ -62,6 +55,9 @@ export function AlertCenter() {
   }, []);
 
   const names = useMemo(() => deviceNames(devices), [devices]);
+  const open = events.filter(
+    (e) => isUnanswered(e) && serverTime - Date.parse(e.ts) < ALERT_FRESH_MS
+  );
 
   // Answers straight from the toast; the event stays in the Anomalies audit log.
   const answer = useCallback(
@@ -77,28 +73,18 @@ export function AlertCenter() {
     },
     [patchEvent, toast]
   );
-  const openAlerts = events.filter(
-    (e) => isOpenAlert(e) && serverTime - Date.parse(e.ts) < ALERT_FRESH_MS
-  );
-  const escalated = openAlerts.filter((e) => e.tier === 'escalate');
 
   useEffect(() => {
-    const seen = seenRef.current;
-    if (!seen) {
+    if (!seenRef.current) {
       // First render: everything already on screen counts as seen.
-      seenRef.current = new Map(events.map((e) => [e.id, e.tier]));
+      seenRef.current = new Set(events.map((e) => e.id));
       return;
     }
     for (const e of events) {
-      const before = seen.get(e.id);
-      seen.set(e.id, e.tier);
-      if (before === e.tier || !isOpenAlert(e)) continue;
-      if (serverTime - Date.parse(e.ts) > ALERT_FRESH_MS) continue;
-      const where = names.get(e.device_id) ?? e.device_id;
-      const title =
-        e.tier === 'escalate'
-          ? `Escalated: ${where}`
-          : `Activity in ${where}. Was this you?`;
+      if (seenRef.current.has(e.id)) continue;
+      seenRef.current.add(e.id);
+      if (!isUnanswered(e) || serverTime - Date.parse(e.ts) > ALERT_FRESH_MS) continue;
+      const title = `Activity in ${names.get(e.device_id) ?? e.device_id}. Was this you?`;
       toast.warning(title, {
         description: e.reason,
         duration: Infinity,
@@ -115,19 +101,9 @@ export function AlertCenter() {
           // Some browsers only allow notifications from a service worker.
         }
       }
-      if (enabled && audioRef.current) beep(audioRef.current, e.tier === 'escalate');
+      if (enabled && audioRef.current) beep(audioRef.current);
     }
   }, [events, enabled, permission, names, serverTime, toast, answer]);
-
-  // Escalations repeat until answered.
-  const hasEscalation = escalated.length > 0;
-  useEffect(() => {
-    if (!enabled || !hasEscalation) return;
-    const timer = setInterval(() => {
-      if (audioRef.current) beep(audioRef.current, true);
-    }, ESCALATION_REPEAT_MS);
-    return () => clearInterval(timer);
-  }, [enabled, hasEscalation]);
 
   const enable = async () => {
     audioRef.current ??= new AudioContext();
@@ -140,24 +116,21 @@ export function AlertCenter() {
       setPermission(Notification.permission);
     }
     setEnabled(true);
-    beep(audioRef.current, false);
+    beep(audioRef.current);
   };
-
-  const disable = () => setEnabled(false);
 
   return (
     <div className='flex flex-wrap items-center gap-3 border p-3'>
-      {hasEscalation ? (
+      {open.length > 0 ? (
         <BellRing className='size-4 text-destructive' />
       ) : (
         <Bell className='size-4' />
       )}
       <Text variant='label' size='sm'>
-        {openAlerts.length === 0
-          ? 'No open alerts'
-          : `${openAlerts.length} open alert${openAlerts.length === 1 ? '' : 's'}`}
+        {open.length === 0
+          ? 'Nothing waiting for an answer'
+          : `${open.length} waiting for an answer`}
       </Text>
-      {hasEscalation && <Badge variant='destructive'>{escalated.length} escalated</Badge>}
       <Text variant='muted' size='xs'>
         Notifications:{' '}
         {permission === null
@@ -168,7 +141,7 @@ export function AlertCenter() {
       </Text>
       <div className='ml-auto'>
         {enabled ? (
-          <Button size='sm' variant='outline' onClick={disable}>
+          <Button size='sm' variant='outline' onClick={() => setEnabled(false)}>
             <BellOff /> Mute alerts
           </Button>
         ) : (

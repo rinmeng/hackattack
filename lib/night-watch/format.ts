@@ -2,7 +2,7 @@
 
 import { format } from 'date-fns';
 
-import type { NwDeviceLive, NwTier } from '@/lib/types';
+import type { NwDeviceLive } from '@/lib/types';
 
 /** Series colors, from the theme's chart palette (chart-1 is too faint in light mode). */
 export const SERIES_COLORS = [
@@ -46,16 +46,4 @@ export function fmtDuration(ms: number): string {
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
   return h > 0 ? `${h} h ${m} min` : `${m} min ${s % 60} s`;
-}
-
-export const TIER_LABEL: Record<NwTier, string> = {
-  log: 'Logged',
-  notify: 'Notify',
-  escalate: 'Escalate',
-};
-
-export function tierVariant(tier: string): 'outline' | 'secondary' | 'destructive' {
-  if (tier === 'escalate') return 'destructive';
-  if (tier === 'notify') return 'secondary';
-  return 'outline';
 }

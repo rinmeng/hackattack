@@ -1,15 +1,10 @@
 import 'server-only';
 
-import type { NwBaselineRow, NwHit } from '@/lib/types';
+import type { NwHit } from '@/lib/types';
 import { createAdminClient } from '@/utils/supabase/admin';
 
 import { INSERT_BATCH_SIZE, PAGE_SIZE } from '../constants';
-import {
-  deviceNightsSchema,
-  deviceStatsSchema,
-  minuteScoresSchema,
-  slotStatsSchema,
-} from '../schema';
+import { deviceStatsSchema, minuteScoresSchema } from '../schema';
 import type { NightWatchStore } from './types';
 
 /**
@@ -50,11 +45,6 @@ export function createSupabaseStore(): NightWatchStore {
         .order('created_at', { ascending: true });
       fail('list devices', error);
       return data ?? [];
-    },
-
-    async updateDevice(id, patch) {
-      const { error } = await db().from('nw_devices').update(patch).eq('id', id);
-      fail('update device', error);
     },
 
     async insertReadings(rows) {
@@ -124,18 +114,6 @@ export function createSupabaseStore(): NightWatchStore {
       return out;
     },
 
-    async slotStats(deviceId, tz, from, to, excludeEvents) {
-      const { data, error } = await db().rpc('nw_slot_stats', {
-        p_device_id: deviceId,
-        p_tz: tz,
-        p_from: from,
-        p_to: to,
-        p_exclude_events: excludeEvents,
-      });
-      fail('slot stats', error);
-      return slotStatsSchema.parse(data ?? []);
-    },
-
     async deviceStats(deviceId, from, to) {
       const { data, error } = await db().rpc('nw_device_stats', {
         p_device_id: deviceId,
@@ -146,15 +124,6 @@ export function createSupabaseStore(): NightWatchStore {
       return deviceStatsSchema.parse(data ?? []);
     },
 
-    async deviceNights(tz, minSeconds) {
-      const { data, error } = await db().rpc('nw_device_nights', {
-        p_tz: tz,
-        p_min_seconds: minSeconds,
-      });
-      fail('device nights', error);
-      return deviceNightsSchema.parse(data ?? []);
-    },
-
     async minuteScores(from, to) {
       const { data, error } = await db().rpc('nw_minute_scores', {
         p_from: from,
@@ -162,34 +131,6 @@ export function createSupabaseStore(): NightWatchStore {
       });
       fail('minute scores', error);
       return minuteScoresSchema.parse(data ?? []);
-    },
-
-    async getBaselines(deviceId) {
-      const client = db();
-      const out: NwBaselineRow[] = [];
-      for (let offset = 0; ; offset += PAGE_SIZE) {
-        let q = client.from('nw_baselines').select('*');
-        if (deviceId) q = q.eq('device_id', deviceId);
-        const { data, error } = await q
-          .order('device_id')
-          .order('feature')
-          .order('hour_of_week')
-          .range(offset, offset + PAGE_SIZE - 1);
-        fail('read baselines', error);
-        out.push(...(data ?? []));
-        if (!data || data.length < PAGE_SIZE) break;
-      }
-      return out;
-    },
-
-    async upsertBaselines(rows) {
-      const client = db();
-      for (const batch of chunks(rows, INSERT_BATCH_SIZE)) {
-        const { error } = await client
-          .from('nw_baselines')
-          .upsert(batch, { onConflict: 'device_id,feature,hour_of_week' });
-        fail('upsert baselines', error);
-      }
     },
 
     async listEvents(query) {
@@ -202,16 +143,6 @@ export function createSupabaseStore(): NightWatchStore {
         .limit(Math.min(query.limit ?? PAGE_SIZE, PAGE_SIZE));
       fail('list events', error);
       return data ?? [];
-    },
-
-    async getEvent(id) {
-      const { data, error } = await db()
-        .from('nw_events')
-        .select('*')
-        .eq('id', id)
-        .maybeSingle();
-      fail('get event', error);
-      return data;
     },
 
     async insertEvent(event) {
@@ -234,96 +165,6 @@ export function createSupabaseStore(): NightWatchStore {
         .maybeSingle();
       fail('update event', error);
       return data;
-    },
-
-    async escalateStale(before) {
-      const { data, error } = await db()
-        .from('nw_events')
-        .update({ tier: 'escalate', status: 'escalated' })
-        .eq('status', 'pending')
-        .eq('tier', 'notify')
-        .eq('escalates', true)
-        .eq('simulated', false)
-        .lt('created_at', before)
-        .select();
-      fail('escalate events', error);
-      return data ?? [];
-    },
-
-    async listRules() {
-      const { data, error } = await db()
-        .from('nw_rules')
-        .select('*')
-        .order('created_at', { ascending: true });
-      fail('list rules', error);
-      return data ?? [];
-    },
-
-    async insertRule(rule) {
-      const { error } = await db().from('nw_rules').insert(rule);
-      fail('insert rule', error);
-    },
-
-    async updateRule(id, patch) {
-      const { error } = await db().from('nw_rules').update(patch).eq('id', id);
-      fail('update rule', error);
-    },
-
-    async deleteRule(id) {
-      const { error } = await db().from('nw_rules').delete().eq('id', id);
-      fail('delete rule', error);
-    },
-
-    async listContext(from, to) {
-      const { data, error } = await db()
-        .from('nw_context')
-        .select('*')
-        .lte('starts_at', to)
-        .gte('ends_at', from)
-        .order('starts_at', { ascending: true })
-        .limit(PAGE_SIZE);
-      fail('list context', error);
-      return data ?? [];
-    },
-
-    async insertContext(row) {
-      const { error } = await db().from('nw_context').insert(row);
-      fail('insert context', error);
-    },
-
-    async listLabels(from, to) {
-      const { data, error } = await db()
-        .from('nw_labels')
-        .select('*')
-        .lte('starts_at', to)
-        .gte('ends_at', from)
-        .order('starts_at', { ascending: true })
-        .limit(PAGE_SIZE);
-      fail('list labels', error);
-      return data ?? [];
-    },
-
-    async insertLabels(rows) {
-      const client = db();
-      for (const batch of chunks(rows, INSERT_BATCH_SIZE)) {
-        const { error } = await client.from('nw_labels').insert(batch);
-        fail('insert labels', error);
-      }
-    },
-
-    async listWalkTests() {
-      const { data, error } = await db()
-        .from('nw_walk_tests')
-        .select('*')
-        .order('ts', { ascending: false })
-        .limit(PAGE_SIZE);
-      fail('list walk tests', error);
-      return data ?? [];
-    },
-
-    async insertWalkTest(row) {
-      const { error } = await db().from('nw_walk_tests').insert(row);
-      fail('insert walk test', error);
     },
   };
 }

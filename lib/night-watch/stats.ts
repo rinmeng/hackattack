@@ -29,12 +29,6 @@ export function mean(values: readonly number[]): number {
   return values.reduce((s, x) => s + x, 0) / values.length;
 }
 
-export function stdDev(values: readonly number[]): number {
-  if (values.length < 2) return 0;
-  const m = mean(values);
-  return Math.sqrt(values.reduce((s, x) => s + (x - m) ** 2, 0) / (values.length - 1));
-}
-
 export function clip(x: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, x));
 }

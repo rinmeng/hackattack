@@ -27,11 +27,7 @@ import {
   Switch,
 } from '@/components/ui';
 import { useToast } from '@/hooks/use-toast';
-import {
-  CALIBRATION_MS,
-  DETECTION_MODE,
-  SONAR_MIN_SNR_DB,
-} from '@/lib/night-watch/constants';
+import { CALIBRATION_MS, SONAR_MIN_SNR_DB } from '@/lib/night-watch/constants';
 import {
   INITIAL_SENSOR_STATE,
   SensorEngine,
@@ -188,10 +184,7 @@ export function SensorClient() {
       <Card>
         <CardHeader>
           <CardTitle>Device</CardTitle>
-          <CardDescription>
-            Saved on this device. After the first connection, room and role are managed
-            from the dashboard.
-          </CardDescription>
+          <CardDescription>Saved on this device.</CardDescription>
         </CardHeader>
         <CardContent className='grid gap-4 sm:grid-cols-2'>
           <Field>
@@ -280,7 +273,7 @@ export function SensorClient() {
         </Alert>
       )}
 
-      {DETECTION_MODE === 'instant' && running && state.startedAt !== null && frame && (
+      {running && state.startedAt !== null && frame && (
         <Alert>
           <Waves />
           {frame.t < state.startedAt + CALIBRATION_MS ? (
@@ -433,8 +426,9 @@ export function SensorClient() {
             </li>
             <li>On iPhone: Settings → Display &amp; Brightness → Auto-Lock → Never.</li>
             <li>
-              Sonar works in Chrome on a MacBook. Safari and iOS browsers filter the tone
-              out, so they run passive only.
+              Sonar is checked when you start: Chrome on a MacBook usually passes, and
+              some phones do too. If the tone doesn&apos;t come back, the sensor runs
+              passive only and says why.
             </li>
           </ul>
         </CardContent>

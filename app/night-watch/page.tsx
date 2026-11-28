@@ -1,16 +1,12 @@
 import type { Metadata } from 'next';
-import { headers } from 'next/headers';
 import Link from 'next/link';
 
 import { Radio } from 'lucide-react';
 
 import { AlertCenter } from '@/components/night-watch/AlertCenter';
 import { AnomaliesTab } from '@/components/night-watch/AnomaliesTab';
-import { DevicesTab } from '@/components/night-watch/DevicesTab';
-import { EvaluationTab } from '@/components/night-watch/EvaluationTab';
 import { HealthTab } from '@/components/night-watch/HealthTab';
 import { LiveTab } from '@/components/night-watch/LiveTab';
-import { PatternsTab } from '@/components/night-watch/PatternsTab';
 import { StorageBanner } from '@/components/night-watch/StorageBanner';
 import { Text } from '@/components/Text';
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui';
@@ -27,17 +23,11 @@ export const metadata: Metadata = {
 const TABS = [
   ['live', 'Live'],
   ['anomalies', 'Anomalies'],
-  ['patterns', 'Patterns'],
-  ['evaluation', 'Evaluation'],
-  ['devices', 'Devices & rules'],
   ['health', 'Health'],
 ] as const;
 
 export default async function NightWatchPage() {
-  const [data, h] = await Promise.all([loadDashboard(), headers()]);
-  const host = h.get('x-forwarded-host') ?? h.get('host') ?? 'localhost:3000';
-  const proto = h.get('x-forwarded-proto') ?? 'https';
-  const arrivalUrl = `${proto}://${host}/api/night-watch/arrival`;
+  const data = await loadDashboard();
 
   return (
     <div
@@ -47,9 +37,9 @@ export default async function NightWatchPage() {
         <div className='flex flex-col gap-1'>
           <Text variant='hd-lg'>Afterlife Night Watch</Text>
           <Text variant='muted' size='sm'>
-            Old laptops and phones as camera-free sensors. They learn each room&apos;s
-            normal night and flag activity in rooms that are normally empty. Nothing
-            leaves your network; no audio is ever recorded.
+            Old laptops and phones as camera-free sensors. Each one scans its room&apos;s
+            background noise when it starts, then asks &ldquo;Was this you?&rdquo; about
+            anything above it. Nothing leaves your network; no audio is ever recorded.
           </Text>
         </div>
         <Button
@@ -83,19 +73,6 @@ export default async function NightWatchPage() {
           </TabsContent>
           <TabsContent value='anomalies' className='pt-4'>
             <AnomaliesTab />
-          </TabsContent>
-          <TabsContent value='patterns' className='pt-4'>
-            <PatternsTab heatmap={data.heatmap} />
-          </TabsContent>
-          <TabsContent value='evaluation' className='pt-4'>
-            <EvaluationTab evaluation={data.evaluation} devices={data.devices} />
-          </TabsContent>
-          <TabsContent value='devices' className='pt-4'>
-            <DevicesTab
-              rules={data.rules}
-              contexts={data.contexts}
-              arrivalUrl={arrivalUrl}
-            />
           </TabsContent>
           <TabsContent value='health' className='pt-4'>
             <HealthTab coverage={data.coverage} tokenConfigured={data.tokenConfigured} />

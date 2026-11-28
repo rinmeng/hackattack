@@ -1,31 +1,17 @@
 import 'server-only';
 
 import type {
-  NwBaselineRow,
-  NwContextRow,
-  NwDeviceNights,
   NwDeviceRow,
   NwDeviceStat,
   NwEventRow,
   NwHit,
-  NwLabelRow,
   NwMinuteScore,
   NwReadingRow,
-  NwRuleRow,
-  NwSlotStat,
-  NwWalkTestRow,
-  TablesInsert,
 } from '@/lib/types';
 
-import { isFeature } from '../baseline';
-import {
-  EXCLUSION_WINDOW_MS,
-  FEATURES,
-  MEMORY_MAX_READINGS,
-  NIGHT_END_HOUR,
-} from '../constants';
+import { FEATURES, MEMORY_MAX_READINGS } from '../constants';
 import { robustStat } from '../stats';
-import { hourOfWeek, nightKey, toIso } from '../time';
+import { toIso } from '../time';
 import type { EventQuery, NightWatchStore } from './types';
 
 /** Readings for one device, sorted by time, with a parallel array of epoch ms. */
@@ -38,12 +24,7 @@ interface MemoryState {
   devices: Map<string, NwDeviceRow>;
   readings: Map<string, Series>;
   total: number;
-  baselines: Map<string, NwBaselineRow>;
   events: NwEventRow[];
-  rules: NwRuleRow[];
-  context: NwContextRow[];
-  labels: NwLabelRow[];
-  walkTests: NwWalkTestRow[];
 }
 
 declare global {
@@ -57,12 +38,7 @@ function state(): MemoryState {
     devices: new Map(),
     readings: new Map(),
     total: 0,
-    baselines: new Map(),
     events: [],
-    rules: [],
-    context: [],
-    labels: [],
-    walkTests: [],
   };
   return globalThis.__nightWatchMemory;
 }
@@ -101,29 +77,6 @@ function trim(s: MemoryState) {
   }
 }
 
-function exclusionWindows(s: MemoryState, deviceId: string): [number, number][] {
-  return s.events
-    .filter(
-      (e) =>
-        e.device_id === deviceId &&
-        e.status !== 'confirmed_me' &&
-        e.status !== 'auto_logged'
-    )
-    .map((e): [number, number] => [
-      ms(e.ts) - EXCLUSION_WINDOW_MS,
-      ms(e.last_ts) + EXCLUSION_WINDOW_MS,
-    ])
-    .sort((a, b) => a[0] - b[0]);
-}
-
-function excluded(windows: [number, number][], t: number): boolean {
-  for (const [a, b] of windows) {
-    if (a > t) return false;
-    if (t <= b) return true;
-  }
-  return false;
-}
-
 export function createMemoryStore(): NightWatchStore {
   return {
     mode: 'memory',
@@ -147,12 +100,6 @@ export function createMemoryStore(): NightWatchStore {
       return [...state().devices.values()].sort((a, b) =>
         a.created_at.localeCompare(b.created_at)
       );
-    },
-
-    async updateDevice(id, patch) {
-      const s = state();
-      const old = s.devices.get(id);
-      if (old) s.devices.set(id, { ...old, ...patch, id });
     },
 
     async insertReadings(rows) {
@@ -234,33 +181,6 @@ export function createMemoryStore(): NightWatchStore {
       return out;
     },
 
-    async slotStats(deviceId, _tz, from, to, excludeEvents) {
-      const s = state();
-      const windows = excludeEvents ? exclusionWindows(s, deviceId) : [];
-      const buckets = new Map<string, number[]>();
-      for (const r of rangeOf(s.readings.get(deviceId), ms(from), ms(to))) {
-        const t = ms(r.ts);
-        if (excludeEvents && excluded(windows, t)) continue;
-        const how = hourOfWeek(t);
-        for (const f of FEATURES) {
-          const k = `${f}:${how}`;
-          let list = buckets.get(k);
-          if (!list) {
-            list = [];
-            buckets.set(k, list);
-          }
-          list.push(r[f]);
-        }
-      }
-      const out: NwSlotStat[] = [];
-      for (const [k, values] of buckets) {
-        const [feature, how] = k.split(':');
-        if (!isFeature(feature)) continue;
-        out.push({ feature, hour_of_week: Number(how), ...robustStat(values) });
-      }
-      return out;
-    },
-
     async deviceStats(deviceId, from, to) {
       const rows = [...rangeOf(state().readings.get(deviceId), ms(from), ms(to))];
       if (rows.length === 0) return [];
@@ -268,22 +188,6 @@ export function createMemoryStore(): NightWatchStore {
         feature,
         ...robustStat(rows.map((r) => r[feature])),
       }));
-    },
-
-    async deviceNights(_tz, minSeconds) {
-      const out: NwDeviceNights[] = [];
-      for (const [deviceId, series] of state().readings) {
-        const counts = new Map<string, number>();
-        for (const t of series.ms) {
-          const key = nightKey(t, NIGHT_END_HOUR);
-          if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
-        }
-        out.push({
-          device_id: deviceId,
-          nights: [...counts.values()].filter((n) => n >= minSeconds).length,
-        });
-      }
-      return out;
     },
 
     async minuteScores(from, to) {
@@ -315,26 +219,6 @@ export function createMemoryStore(): NightWatchStore {
       return out.sort((a, b) => a.minute - b.minute);
     },
 
-    async getBaselines(deviceId) {
-      const all = [...state().baselines.values()];
-      return deviceId ? all.filter((b) => b.device_id === deviceId) : all;
-    },
-
-    async upsertBaselines(rows) {
-      const s = state();
-      for (const r of rows) {
-        s.baselines.set(`${r.device_id}:${r.feature}:${r.hour_of_week}`, {
-          device_id: r.device_id,
-          feature: r.feature,
-          hour_of_week: r.hour_of_week,
-          median: r.median,
-          mad: r.mad,
-          n: r.n ?? 0,
-          updated_at: r.updated_at ?? nowIso(),
-        });
-      }
-    },
-
     async listEvents(q: EventQuery) {
       let list = state().events;
       if (q.deviceId) list = list.filter((e) => e.device_id === q.deviceId);
@@ -348,10 +232,6 @@ export function createMemoryStore(): NightWatchStore {
       }
       const sorted = [...list].sort((a, b) => b.ts.localeCompare(a.ts));
       return q.limit ? sorted.slice(0, q.limit) : sorted;
-    },
-
-    async getEvent(id) {
-      return state().events.find((e) => e.id === id) ?? null;
     },
 
     async insertEvent(e) {
@@ -391,104 +271,6 @@ export function createMemoryStore(): NightWatchStore {
       };
       s.events[i] = next;
       return next;
-    },
-
-    async escalateStale(before) {
-      const b = ms(before);
-      const out: NwEventRow[] = [];
-      for (const e of state().events) {
-        if (
-          e.status === 'pending' &&
-          e.tier === 'notify' &&
-          e.escalates &&
-          !e.simulated &&
-          ms(e.created_at) < b
-        ) {
-          e.tier = 'escalate';
-          e.status = 'escalated';
-          out.push(e);
-        }
-      }
-      return out;
-    },
-
-    async listRules() {
-      return [...state().rules];
-    },
-
-    async insertRule(r) {
-      state().rules.push({
-        id: r.id ?? crypto.randomUUID(),
-        room: r.room,
-        days: r.days ?? [0, 1, 2, 3, 4, 5, 6],
-        start_minute: r.start_minute,
-        end_minute: r.end_minute,
-        action: r.action,
-        enabled: r.enabled ?? true,
-        created_at: r.created_at ?? nowIso(),
-      });
-    },
-
-    async updateRule(id, patch) {
-      const s = state();
-      s.rules = s.rules.map((r) => (r.id === id ? { ...r, ...patch, id } : r));
-    },
-
-    async deleteRule(id) {
-      const s = state();
-      s.rules = s.rules.filter((r) => r.id !== id);
-    },
-
-    async listContext(from, to) {
-      const f = ms(from);
-      const t = ms(to);
-      return state().context.filter((c) => ms(c.starts_at) <= t && ms(c.ends_at) >= f);
-    },
-
-    async insertContext(c) {
-      state().context.push({
-        id: c.id ?? crypto.randomUUID(),
-        kind: c.kind,
-        starts_at: iso(c.starts_at),
-        ends_at: iso(c.ends_at),
-        simulated: c.simulated ?? false,
-        created_at: c.created_at ?? nowIso(),
-      });
-    },
-
-    async listLabels(from, to) {
-      const f = ms(from);
-      const t = ms(to);
-      return state().labels.filter((l) => ms(l.starts_at) <= t && ms(l.ends_at) >= f);
-    },
-
-    async insertLabels(rows) {
-      for (const l of rows) {
-        state().labels.push({
-          id: l.id ?? crypto.randomUUID(),
-          room: l.room,
-          starts_at: iso(l.starts_at),
-          ends_at: iso(l.ends_at),
-          note: l.note ?? null,
-          simulated: l.simulated ?? false,
-          created_at: l.created_at ?? nowIso(),
-        });
-      }
-    },
-
-    async listWalkTests() {
-      return [...state().walkTests].sort((a, b) => b.ts.localeCompare(a.ts));
-    },
-
-    async insertWalkTest(w: TablesInsert<'nw_walk_tests'>) {
-      state().walkTests.push({
-        id: w.id ?? crypto.randomUUID(),
-        device_id: w.device_id,
-        sensor: w.sensor,
-        distance_m: w.distance_m,
-        detected: w.detected,
-        ts: w.ts ?? nowIso(),
-      });
     },
   };
 }

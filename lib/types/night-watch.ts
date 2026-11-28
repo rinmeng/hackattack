@@ -3,20 +3,11 @@ import type { Tables } from './database';
 /** Row types for the Night Watch tables (generated; see lib/types/database.ts). */
 export type NwDeviceRow = Tables<'nw_devices'>;
 export type NwReadingRow = Tables<'nw_readings'>;
-export type NwBaselineRow = Tables<'nw_baselines'>;
 export type NwEventRow = Tables<'nw_events'>;
-export type NwRuleRow = Tables<'nw_rules'>;
-export type NwContextRow = Tables<'nw_context'>;
-export type NwLabelRow = Tables<'nw_labels'>;
-export type NwWalkTestRow = Tables<'nw_walk_tests'>;
 
 export type NwRole = 'entrance' | 'interior';
 export type NwMode = 'sonar' | 'passive';
-export type NwTier = 'log' | 'notify' | 'escalate';
-export type NwEventStatus =
-  'pending' | 'confirmed_me' | 'denied' | 'escalated' | 'auto_logged';
 export type NwFeature = 'rms_peak' | 'band_mid' | 'flux' | 'motion';
-export type NwSensorKind = 'passive' | 'sonar' | 'fused';
 export type NwStorageMode = 'supabase' | 'memory';
 
 /** One 100 ms feature frame computed on the sensor device. Numbers only, never audio. */
@@ -87,18 +78,8 @@ export interface NwStat {
   n: number;
 }
 
-export interface NwSlotStat extends NwStat {
-  feature: NwFeature;
-  hour_of_week: number;
-}
-
 export interface NwDeviceStat extends NwStat {
   feature: NwFeature;
-}
-
-export interface NwDeviceNights {
-  device_id: string;
-  nights: number;
 }
 
 export interface NwMinuteScore {
@@ -152,7 +133,6 @@ export interface NwDeviceLive {
   recent: NwLivePoint[];
   online: boolean;
   active: boolean;
-  nights: number;
 }
 
 /** One Server-Sent Events message from /api/night-watch/stream. */
@@ -161,73 +141,6 @@ export interface NwStreamMessage {
   storage: NwStorageMode;
   devices: NwDeviceLive[];
   events: NwEventRow[];
-}
-
-export interface NwDriftItem {
-  device_id: string;
-  hour_of_week: number;
-  feature: NwFeature;
-  baselineMedian: number;
-  recentMedian: number;
-  recentMad: number;
-  n: number;
-}
-
-export interface NwRocPoint {
-  threshold: number;
-  tpr: number;
-  fpr: number;
-}
-
-export interface NwConfusion {
-  tp: number;
-  fp: number;
-  fn: number;
-  tn: number;
-  precision: number;
-  recall: number;
-}
-
-export interface NwFusionRow {
-  sensor: string;
-  precision: number;
-  recall: number;
-  f1: number;
-}
-
-export interface NwPoisoningResult {
-  /** Night 4, minutes after 03:00: max z per minute for both baselines. */
-  series: { minute: number; naive: number; safe: number }[];
-  naiveDetected: boolean;
-  safeDetected: boolean;
-  naiveMaxZ: number;
-  safeMaxZ: number;
-  threshold: number;
-}
-
-export interface NwWeeklyAlerts {
-  week: string;
-  raw: number;
-  afterContext: number;
-  afterConfirmations: number;
-}
-
-export interface NwWalkSeries {
-  distance: number;
-  passive: number | null;
-  sonar: number | null;
-  fused: number | null;
-}
-
-export interface NwHeatmapRow {
-  device_id: string;
-  room: string;
-  /** 168 values (hour of week), rms_peak median in dB, null when unknown. */
-  medians: (number | null)[];
-  dead: boolean[];
-  /** Events per hour-of-week slot. */
-  events: number[];
-  nights: number;
 }
 
 export interface NwActivityPoint {
@@ -241,17 +154,6 @@ export interface NwCoverage {
   room: string;
   /** Share of the last 24 h with readings, 0–100. */
   coverage: number;
-}
-
-export interface NwEvaluation {
-  labelCount: number;
-  minutes: number;
-  confusion: NwConfusion;
-  roc: NwRocPoint[];
-  operatingPoint: NwRocPoint | null;
-  fusion: NwFusionRow[];
-  weekly: NwWeeklyAlerts[];
-  walk: NwWalkSeries[];
 }
 
 /**

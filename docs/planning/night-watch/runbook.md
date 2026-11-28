@@ -1,13 +1,16 @@
 # Night Watch runbook
 
-How to run, demo and tune Afterlife Night Watch. Plan: [plan.md](plan.md). Brief: [prompt.md](prompt.md).
+How to run, demo and tune the barebones Night Watch on `feature/night-watch-instant-mode`. Plan: [plan.md](plan.md). Original brief: [prompt.md](prompt.md).
 
-## Detection modes
+## How it works
 
-`DETECTION_MODE` in `lib/night-watch/constants.ts`:
+1. A sensor (old laptop or phone) opens `/night-watch/sensor` and starts. For the first 30 s (`CALIBRATION_MS`) it scans the room's background noise, so keep the room quiet.
+2. From then on, any second clearly above that scan (sound or sonar motion at z ≥ `Z_THRESHOLD`) creates a **"Was this you?"** event. Activity within 2 minutes extends the same event.
+3. The dashboard shows a toast with **Yes, me / Not me**, a browser notification and a beep. Answers are kept as an audit log on the **Anomalies** tab.
+4. Sensors also send their 100 ms frames to a live relay (never stored), so the **Live** tab's velocity trace updates as it happens.
+5. To scan again (after moving a sensor or switching on a fan), stop and start the sensor.
 
-- **`instant` (default on `feature/night-watch-instant-mode`):** no learning. When a sensor starts it scans the background noise for 30 s (`CALIBRATION_MS`); keep the room quiet. After that, any sound or motion clearly above the scan (z ≥ `Z_THRESHOLD`) creates a "Was this you?" event. Events don't escalate and ignore arrival context. The dashboard shows a toast with **Yes, me / Not me** buttons and a browser notification, and the answers form the audit log on the Anomalies tab. To scan again (after moving the sensor or switching on a fan), stop and start the sensor.
-- **`learned`:** the per-hour-of-week baselines, dead slots, fusion tiers and arrival context described below.
+There's no learning, no arrival or home logic and no escalation. The old learned-mode tables still exist in the database, unused.
 
 ## 1. Database (optional)
 
@@ -15,7 +18,7 @@ Without Supabase the app runs on an in-memory store (data is lost on restart, an
 
 ```bash
 pnpm db:start                          # local Supabase
-pnpm exec supabase migration up        # applies the night_watch migration
+pnpm exec supabase migration up        # applies the night_watch migrations
 ```
 
 Then write the Supabase keys into `.env.local` (see the root README).
@@ -28,69 +31,69 @@ Add a long random token to `.env.local`. It's server-only and never `NEXT_PUBLIC
 echo "NIGHT_WATCH_INGEST_TOKEN=$(openssl rand -hex 24)" >> .env.local
 ```
 
-Sensors, the simulator and the arrival shortcut send it in the `x-night-watch-token` header.
+Sensors and the simulator send it in the `x-night-watch-token` header.
 
 ## 3. HTTPS dev server (phones need HTTPS for the microphone)
 
+Phones need a certificate that names the address they open. Make one that covers the laptop's `.local` name (it works on any network) and the current IP, using the mkcert that Next downloads on its first HTTPS run:
+
 ```bash
-pnpm dev --experimental-https -H 0.0.0.0
+MKCERT=~/Library/Caches/mkcert/mkcert-v1.4.4-darwin-amd64
+mkdir -p certificates/lan
+$MKCERT -cert-file certificates/lan/cert.pem -key-file certificates/lan/key.pem \
+  localhost 127.0.0.1 ::1 "$(scutil --get LocalHostName).local" "$(ipconfig getifaddr en0)"
+
+pnpm dev -H :: --experimental-https \
+  --experimental-https-key certificates/lan/key.pem \
+  --experimental-https-cert certificates/lan/cert.pem
 ```
 
+- `-H ::` listens on IPv6 as well as IPv4. Phone hotspots are often IPv6-only, and `-H 0.0.0.0` is IPv4-only.
+- `next.config.ts` allows `*.local` dev origins. Without that, phones get the page but none of its JavaScript, so nothing is clickable.
 - Dashboard: `https://localhost:3000/night-watch`
-- Sensors: `https://<laptop-ip>:3000/night-watch/sensor` (find the IP with `ipconfig getifaddr en0`)
+- Sensors: `https://<mac-name>.local:3000/night-watch/sensor`
 
 ## 4. Trusting the certificate on a phone
 
-`--experimental-https` creates a local CA with mkcert. To trust it on an iPhone:
-
-1. Find the CA file: `ls "$(mkcert -CAROOT)"` (the file is `rootCA.pem`). If `mkcert` isn't on your PATH, Next prints the CA location when it first starts.
-2. AirDrop or email `rootCA.pem` to the phone and open it. Then Settings → General → VPN & Device Management → install the profile.
+1. Copy the root CA somewhere visible: `cp "$(~/Library/Caches/mkcert/mkcert-v1.4.4-darwin-amd64 -CAROOT)/rootCA.pem" ~/Desktop/mkcert-rootCA.pem`
+2. AirDrop it to the iPhone, then Settings → General → VPN & Device Management → install the profile.
 3. Settings → General → About → Certificate Trust Settings → turn on full trust for the mkcert root.
-4. Open `https://<laptop-ip>:3000/night-watch/sensor`, enter a device name, room, role and the token, then tap **Start sensor**.
+4. Open the sensor URL, enter a device name, room, role and the token, and tap **Start sensor**.
 
 Android: Settings → Security → Encryption & credentials → Install a certificate → CA certificate.
 
+Campus and office Wi-Fi often stop devices from reaching each other. If the phone just spins, put both devices on the phone's hotspot or a home network.
+
 ## 5. Sensor tips
 
-- Chrome on a MacBook: sonar + passive. Safari and all iOS browsers filter out the 18–20.5 kHz tone, so the page detects this at runtime and runs passive only, with the reason shown on screen.
+- Sonar is checked at runtime by sweeping 18–20.5 kHz. Chrome on a MacBook usually passes. Some iPhones do too, and others run passive only, with the reason on screen.
 - Keep the device plugged in, the lid open and the tab in the foreground. On iPhone set Auto-Lock to Never.
 - Use **Passive only (pets)** if animals can hear the tone.
 
 ## 6. Simulator
 
 ```bash
-node scripts/night-watch/simulate.mjs --days 3 --token "$NIGHT_WATCH_INGEST_TOKEN"
-# against the HTTPS dev server:
-node scripts/night-watch/simulate.mjs --base-url https://localhost:3000 --insecure --token ...
-# baseline poisoning: 3 nights of 3 am storage activity, then a 4th test night
-node scripts/night-watch/simulate.mjs --days 4 --inject-poisoning --token ...
+node scripts/night-watch/simulate.mjs --days 1 --base-url https://localhost:3000 --insecure \
+  --token "$(grep NIGHT_WATCH_INGEST_TOKEN .env.local | cut -d= -f2)"
 ```
 
-`--speed X` paces playback at X simulated seconds per real second (default: as fast as possible). A 3-day run posts about 1M device-seconds and takes about 2 minutes against local Supabase, or about 20 seconds in memory.
-
-## 7. iOS Shortcuts arrival
-
-Dashboard → Devices & rules shows the exact URL and steps: a "When I arrive home" automation that sends `POST /api/night-watch/arrival` with the token header and an empty JSON body. It opens a 15-minute arrival window.
+The simulator adds four devices: daytime activity, quiet nights, HVAC cycles, late arrivals and a 03:10 storage walk-in. Each device's first 30 s are its background scan, so later daytime activity also creates events. `--speed X` paces playback at X simulated seconds per real second (default: as fast as possible).
 
 ## Tuning guide
 
 All knobs live in `lib/night-watch/constants.ts`.
 
-| Symptom                               | Knob                                                                                       |
-| ------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Too many alerts in quiet rooms        | Raise `Z_THRESHOLD` (default 4) or the `MAD_FLOOR` of the noisy feature                    |
-| Missing real night activity           | Lower `Z_THRESHOLD`; check the ROC curve on the Evaluation tab first                       |
-| Fridge or HVAC triggers alerts        | Raise `MAD_FLOOR.rms_peak` / `band_mid`; HVAC is mostly low band, which isn't scored       |
-| Too few or too many "dead" hours      | `DEAD_SLOT_QUANTILE` (0.25) and `DEAD_SLOT_MARGIN_DB` (1 dB)                               |
-| One long activity creates many events | Raise `EVENT_MERGE_MS` (2 min)                                                             |
-| Arrivals still alert                  | Lengthen `ARRIVAL_WINDOW_MS`, or check that the entrance device hears the door             |
-| Baseline adapts too fast or too slow  | `INCREMENTAL_ALPHA` (≈3 weeks of memory per slot) and `INCREMENTAL_DELTA`                  |
-| "Routine changed" prompts too often   | Raise `DRIFT_MARGIN_MADS`                                                                  |
-| Sonar never qualifies                 | Lower `SONAR_MIN_SNR_DB` carefully, raise `SONAR_TONE_GAIN`, aim the speaker into the room |
+| Symptom                               | Knob                                                                                         |
+| ------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Too many events in a quiet room       | Raise `Z_THRESHOLD` (default 4) or the `MAD_FLOOR` of the noisy feature                      |
+| Misses quiet footsteps                | Lower `Z_THRESHOLD` a little (3–3.5)                                                         |
+| Fridge or HVAC cycles trigger events  | Restart the sensor while it's running so the scan includes it, or raise `MAD_FLOOR.rms_peak` |
+| One long activity creates many events | Raise `EVENT_MERGE_MS` (2 min)                                                               |
+| Scan too short or noisy               | Raise `CALIBRATION_MS` (30 s)                                                                |
+| Velocity trace too flat or clipped    | `TRACE_RANGE_MPS` (±1.5 m/s)                                                                 |
+| Sonar never qualifies                 | Lower `SONAR_MIN_SNR_DB` carefully, raise `SONAR_TONE_GAIN`, aim the speaker into the room   |
 
-## Design notes
+## Notes
 
-- Learning is safe by construction. Baselines are rebuilt only from seconds that aren't within 5 minutes of an unconfirmed event. Incremental updates are clipped and only use quiet seconds. Hard rules always apply. Drifted slots change only when you click Accept.
-- Context is decided at the start of an event and kept for the merged seconds that follow. Inside an arrival window, entrance activity at any point since the window opened (up to 15 min back) counts as "entrance first"; outside one, only the previous 60 s counts.
-- The upgrade for interior activity without entrance activity first applies only in dead slots or under a hard rule, so normal daytime moves between rooms aren't upgraded.
-- The dashboard and its actions have no sign-in, like the rest of this local demo. Anyone on your network who can reach the server can view it and answer events. Ingest, arrival and labels require the token.
+- The dashboard and the event answers have no sign-in, like the rest of this local demo. Anyone on your network who can reach the server can view it and answer events. Ingest and the live relay require the token.
+- Audio never leaves a sensor. It sends only the numbers shown under "Exactly what this device sends", plus the live frames (level, motion score, velocity).

@@ -80,13 +80,13 @@ export const PAGE_SIZE = 1_000;
 // Detection
 // ---------------------------------------------------------------------------
 
-/** Features kept in baselines. */
+/** Features kept in the background-noise model. */
 export const FEATURES: readonly NwFeature[] = ['rms_peak', 'band_mid', 'flux', 'motion'];
-/** Features whose max z is the passive score. */
+/** Features whose max z is the sound score. */
 export const PASSIVE_FEATURES: readonly NwFeature[] = ['rms_peak', 'band_mid', 'flux'];
 /** Makes MAD comparable to a standard deviation for normal data. */
 export const MAD_SCALE = 1.4826;
-/** Smallest MAD used when scoring, so silent slots don't divide by ~0. */
+/** Smallest MAD used when scoring, so a very quiet scan doesn't make everything a hit. */
 export const MAD_FLOOR: Record<NwFeature, number> = {
   rms_peak: 1.5,
   band_mid: 1.5,
@@ -94,68 +94,18 @@ export const MAD_FLOOR: Record<NwFeature, number> = {
   motion: 1,
 };
 /**
- * How detection works:
- * - 'instant': no learning. Each sensor scans the background noise for
- *   CALIBRATION_MS after it starts, then any sound or motion clearly above that
- *   (z >= Z_THRESHOLD) becomes a "Was this you?" event. No arrival or entrance context.
- * - 'learned': per-hour-of-week baselines after COLD_START_NIGHTS nights, with dead
- *   slots, fusion tiers and arrival context.
+ * Background-noise scan at the start of each sensor session. Keep the room quiet;
+ * restart the sensor to scan again.
  */
-export const DETECTION_MODE: 'instant' | 'learned' = 'instant';
-/** Instant mode: background-noise scan at the start of each sensor session. */
 export const CALIBRATION_MS = 30_000;
-/** Instant mode: fewest calibration seconds needed to trust the scan. */
+/** Fewest scan seconds needed to trust the background noise. */
 export const CALIBRATION_MIN_SECONDS = 20;
-/** z at or above this is a hit (activity worth an event). */
+/** z (sound or motion) at or above this, against the scan, creates an event. */
 export const Z_THRESHOLD = 4;
-/** Lower z that counts as activity when a hard rule covers the room and time. */
-export const RULE_Z_THRESHOLD = 2.5;
-/** A slot is "dead" when its median level is at or below this device quantile... */
-export const DEAD_SLOT_QUANTILE = 0.25;
-/** ...plus this tolerance in dB, so equally quiet night hours all count. */
-export const DEAD_SLOT_MARGIN_DB = 1;
-/** Nights of data before per-slot baselines replace device-wide stats. */
-export const COLD_START_NIGHTS = 3;
-/** Seconds of 00:00–05:59 data that make a night count. */
-export const NIGHT_MIN_SECONDS = 600;
-/** Hour of day (local) when a "night" ends, for counting nights. */
-export const NIGHT_END_HOUR = 6;
-/** A slot needs this many samples to be used; otherwise hour-of-day pooling is used. */
-export const MIN_SLOT_SAMPLES = 300;
 /** Hits within this gap extend the same event instead of starting a new one. */
 export const EVENT_MERGE_MS = 120_000;
-/** Within one event, the fusion rules are re-evaluated at most this often. */
-export const FUSION_STEP_MS = 5_000;
-/** Devices that hit within this window of each other agree. */
+/** Other sensors with a hit within this window are noted on the event. */
 export const AGREEMENT_WINDOW_MS = 10_000;
-/** Unanswered escalating notify events escalate after this long. */
-export const ESCALATE_AFTER_MS = 5 * 60_000;
-/** Seconds this close to an unconfirmed event never enter a baseline (matches SQL). */
-export const EXCLUSION_WINDOW_MS = 5 * 60_000;
-/** Interior activity needs entrance activity this recently to count as "entrance first". */
-export const ENTRANCE_LOOKBACK_MS = 60_000;
-/** Length of an arrival window (iOS Shortcuts "When I arrive home"). */
-export const ARRIVAL_WINDOW_MS = 15 * 60_000;
-/** Length of a "coming home late" window. */
-export const LATE_WINDOW_MS = 6 * 60 * 60_000;
-/**
- * Incremental baseline step size (fraction of the error). A slot sees 3,600 seconds a
- * week, so 0.0001 is a memory of roughly three weeks.
- */
-export const INCREMENTAL_ALPHA = 0.0001;
-/** Largest change one sample can make to a median or MAD. */
-export const INCREMENTAL_DELTA: Record<NwFeature, number> = {
-  rms_peak: 0.01,
-  band_mid: 0.01,
-  flux: 0.0001,
-  motion: 0.002,
-};
-/** Drift: a slot's last-7-day median this many scaled MADs away from its baseline. */
-export const DRIFT_MARGIN_MADS = 4;
-/** Drift lookback in days. */
-export const DRIFT_LOOKBACK_DAYS = 7;
-/** Server-side caches (device stats, nights) live this long. */
-export const CACHE_TTL_MS = 60_000;
 
 // ---------------------------------------------------------------------------
 // Dashboard
@@ -163,19 +113,13 @@ export const CACHE_TTL_MS = 60_000;
 
 /** A device seen within this long is online. */
 export const ONLINE_TIMEOUT_MS = 15_000;
-/** SSE push interval. */
+/** SSE push interval for device health and events. */
 export const STREAM_TICK_MS = 1_000;
-/** Live tab: seconds of readings streamed per device for its rolling chart. */
+/** Live tab: seconds of stored readings streamed per device for its one-minute chart. */
 export const LIVE_CHART_MS = 60_000;
 /** Events newer than this (by ts) are sent on every SSE tick. */
 export const STREAM_EVENTS_WINDOW_MS = 24 * 60 * 60_000;
-/** Days of history the dashboard loads. */
+/** Days of events the dashboard loads. */
 export const DASHBOARD_DAYS = 14;
-/** Escalation alarms repeat this often until answered. */
-export const ESCALATION_REPEAT_MS = 10_000;
-/** Only events this recent (by ts) trigger sounds and notifications. */
+/** Only events this recent (by ts) trigger toasts, sounds and notifications. */
 export const ALERT_FRESH_MS = 10 * 60_000;
-/** z thresholds swept for the ROC curve. */
-export const ROC_THRESHOLDS: readonly number[] = [
-  0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 10, 15, 20, 40,
-];

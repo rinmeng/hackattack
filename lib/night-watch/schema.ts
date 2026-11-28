@@ -4,12 +4,10 @@ import { z } from 'zod';
 
 import type {
   NwCapabilities,
-  NwDeviceNights,
   NwDeviceStat,
   NwHealth,
   NwIngestPayload,
   NwMinuteScore,
-  NwSlotStat,
 } from '@/lib/types';
 
 import { MAX_FRAMES_PER_REQUEST } from './constants';
@@ -71,50 +69,11 @@ export const eventPatchSchema = z.object({
   action: z.enum(['confirm', 'deny', 'resolve']),
 });
 
-export const arrivalSchema = z.object({
-  /** Start of the window (defaults to now). For simulator backfill. */
-  at: z.iso.datetime({ offset: true }).optional(),
-  kind: z.enum(['arrival', 'late']).optional(),
-  simulated: z.boolean().optional(),
-});
-
-export const labelsSchema = z.object({
-  labels: z
-    .array(
-      z.object({
-        room: z.string().trim().min(1).max(80),
-        starts_at: z.iso.datetime({ offset: true }),
-        ends_at: z.iso.datetime({ offset: true }),
-        note: z.string().max(200).optional(),
-      })
-    )
-    .max(5_000),
-  simulated: z.boolean().optional(),
-});
-
-export const rebuildSchema = z.object({
-  deviceId: z.string().optional(),
-});
-
 // jsonb from the aggregate functions --------------------------------------------
-
-export const slotStatsSchema = z.array(
-  z.object({
-    feature: featureSchema,
-    hour_of_week: z.number().int().min(0).max(167),
-    median: finite,
-    mad: finite,
-    n: z.number().int(),
-  })
-) satisfies z.ZodType<NwSlotStat[]>;
 
 export const deviceStatsSchema = z.array(
   z.object({ feature: featureSchema, median: finite, mad: finite, n: z.number().int() })
 ) satisfies z.ZodType<NwDeviceStat[]>;
-
-export const deviceNightsSchema = z.array(
-  z.object({ device_id: z.string(), nights: z.number().int() })
-) satisfies z.ZodType<NwDeviceNights[]>;
 
 export const minuteScoresSchema = z.array(
   z.object({

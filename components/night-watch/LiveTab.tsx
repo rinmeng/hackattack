@@ -23,11 +23,7 @@ import {
   type ChartConfig,
 } from '@/components/ui';
 import { useNightWatchStream } from '@/hooks/use-night-watch-stream';
-import {
-  CALIBRATION_MS,
-  COLD_START_NIGHTS,
-  DETECTION_MODE,
-} from '@/lib/night-watch/constants';
+import { CALIBRATION_MS } from '@/lib/night-watch/constants';
 import { fmtAgo, seriesColor } from '@/lib/night-watch/format';
 import type { NwActivityPoint, NwDeviceLive } from '@/lib/types';
 import { getDelayClass } from '@/utils/animations';
@@ -99,7 +95,6 @@ export function LiveTab({ activity }: LiveTabProps) {
         {devices.map((d, i) => {
           const r = d.latest;
           const mode = d.capabilities?.sonar ? 'Sonar + passive' : 'Passive only';
-          const learning = d.nights < COLD_START_NIGHTS;
           return (
             <Card
               key={d.device.id}
@@ -172,15 +167,11 @@ export function LiveTab({ activity }: LiveTabProps) {
                   className='col-span-2'
                   label='Health'
                   value={
-                    DETECTION_MODE === 'instant'
-                      ? !d.online
-                        ? 'Offline'
-                        : d.health && serverTime < d.health.startedAt + CALIBRATION_MS
-                          ? 'Scanning background noise…'
-                          : 'Watching (noise scanned)'
-                      : learning
-                        ? `Learning: ${d.nights} of ${COLD_START_NIGHTS} nights`
-                        : `Baseline ready (${d.nights} nights)`
+                    !d.online
+                      ? 'Offline'
+                      : d.health && serverTime < d.health.startedAt + CALIBRATION_MS
+                        ? 'Scanning background noise…'
+                        : 'Watching (noise scanned)'
                   }
                   hint={
                     d.health

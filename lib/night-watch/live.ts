@@ -3,17 +3,12 @@ import 'server-only';
 import type { NwDeviceLive, NwLivePoint } from '@/lib/types';
 
 import { LIVE_CHART_MS, ONLINE_TIMEOUT_MS, Z_THRESHOLD } from './constants';
-import { asRole, deviceNights } from './engine';
 import { parseCapabilities, parseHealth } from './schema';
 import type { NightWatchStore } from './store';
 
 /** Devices with their latest reading, sorted with active ones first. */
-export async function loadDevicesLive(
-  store: NightWatchStore,
-  nights?: Map<string, number>
-): Promise<NwDeviceLive[]> {
+export async function loadDevicesLive(store: NightWatchStore): Promise<NwDeviceLive[]> {
   const devices = await store.listDevices();
-  const nightMap = nights ?? (await deviceNights(store));
   const now = Date.now();
   const list = await Promise.all(
     devices.map(async (device): Promise<NwDeviceLive> => {
@@ -38,14 +33,13 @@ export async function loadDevicesLive(
         Math.max(latest.z_passive ?? 0, latest.z_motion ?? 0) >= Z_THRESHOLD;
       return {
         device,
-        role: asRole(device.role),
+        role: device.role === 'entrance' ? 'entrance' : 'interior',
         capabilities: parseCapabilities(device.capabilities),
         health: parseHealth(device.health),
         latest,
         recent,
         online,
         active,
-        nights: nightMap.get(device.id) ?? 0,
       };
     })
   );

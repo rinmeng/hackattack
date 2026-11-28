@@ -1,6 +1,6 @@
 # Afterlife Night Watch
 
-**Status:** In progress (MVP built; on-device audio test pending)
+**Status:** In progress. The full MVP is on `feature/afterlife-night-watch`. `feature/night-watch-instant-mode` is a barebones version (background scan, "Was this you?" log, live trace, health); see [runbook.md](runbook.md).
 **Issue:** None (no ticket for now, per owner)
 **Owner:** rin
 **Last updated:** 2026-11-28
@@ -56,7 +56,9 @@ Each phase is one or more small commits on `feature/afterlife-night-watch`.
 - 2026-11-28: Slots with too little data fall back to the same hour on other days, then to device-wide stats.
 - 2026-11-28: Evaluation scores device-minutes in dead slots only, matching where alerts can fire.
 - 2026-11-28: Extra route `labels` (token) so the simulator can write the entry log.
-- 2026-11-28: Added `DETECTION_MODE = 'instant'` on `feature/night-watch-instant-mode`. Each sensor session scans 30 s of background noise, and any hit above it is a non-escalating "Was this you?" event, with no learning and no arrival context. The learned mode is kept and can be re-enabled.
+- 2026-11-28: Added instant detection on `feature/night-watch-instant-mode`. Each sensor session scans 30 s of background noise, and any hit above it is a non-escalating "Was this you?" event, with no learning and no arrival context.
+- 2026-11-28: Live trace in the style of `feature/afterlife-sonar` (single tone, toward/away; not the stereo left/right port). Sensors push 100 ms frames to `/api/night-watch/live`, an in-process relay that is never stored, so the dashboard updates as it happens. A second migration adds `nw_readings.velocity`.
+- 2026-11-28: Stripped `feature/night-watch-instant-mode` to the barebones version: removed learning (baselines, nights, drift, rebuild), hard rules, arrival and late windows, labels, walk tests, escalation, and the Patterns, Evaluation and Devices & rules tabs, plus their routes and server actions. The learned-mode tables and SQL functions stay in the database, unused; dropping them needs its own migration. The full MVP remains on `feature/afterlife-night-watch`.
 
 ## Open questions
 

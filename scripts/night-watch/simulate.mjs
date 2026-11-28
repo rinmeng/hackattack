@@ -3,8 +3,8 @@
 //
 // Posts realistic synthetic sensor data to the ingest route for four devices
 // (entrance, living room, kitchen, storage) over N days ending now: daytime activity,
-// quiet nights, HVAC cycles, the odd late arrival through the entrance, an
-// interior-first test walk-in on the last night, and a matching nw_labels entry log.
+// quiet nights, HVAC cycles, the odd late arrival through the entrance and a storage
+// walk-in on the last night. Each device's first 30 s are its background-noise scan.
 // Everything is marked simulated: true.
 //
 //   node scripts/night-watch/simulate.mjs --days 3 --token <NIGHT_WATCH_INGEST_TOKEN>
@@ -13,8 +13,6 @@
 //   --days N             days of history (default 3)
 //   --base-url URL       app URL (default http://localhost:3000)
 //   --token T            ingest token (default $NIGHT_WATCH_INGEST_TOKEN)
-//   --inject-poisoning   3 nights of 3 am storage-room activity, then a 4th test night
-//                        (forces --days >= 4)
 //   --speed X            pace playback at X simulated seconds per real second
 //                        (default 0 = as fast as possible)
 //   --seed N             random seed (default 42)
@@ -27,7 +25,6 @@ const { values } = parseArgs({
     days: { type: 'string', default: '3' },
     'base-url': { type: 'string', default: 'http://localhost:3000' },
     token: { type: 'string', default: process.env.NIGHT_WATCH_INGEST_TOKEN ?? '' },
-    'inject-poisoning': { type: 'boolean', default: false },
     speed: { type: 'string', default: '0' },
     seed: { type: 'string', default: '42' },
     insecure: { type: 'boolean', default: false },
@@ -38,17 +35,12 @@ const { values } = parseArgs({
 if (values.help) {
   console.log(
     'Usage: node scripts/night-watch/simulate.mjs [--days 3] [--base-url URL] ' +
-      '[--token T] [--inject-poisoning] [--speed X] [--seed N] [--insecure]'
+      '[--token T] [--speed X] [--seed N] [--insecure]'
   );
   process.exit(0);
 }
 
-const poisoning = values['inject-poisoning'];
-let days = Math.max(1, Math.floor(Number(values.days) || 3));
-if (poisoning && days < 4) {
-  console.log('--inject-poisoning needs 4 nights; using --days 4.');
-  days = 4;
-}
+const days = Math.max(1, Math.floor(Number(values.days) || 3));
 const baseUrl = values['base-url'].replace(/\/$/, '');
 const token = values.token;
 const speed = Math.max(0, Number(values.speed) || 0);
@@ -122,7 +114,7 @@ const DEVICES = [
 ];
 
 // ---------------------------------------------------------------------------
-// Schedule: activity blocks per room, plus labels and arrival contexts
+// Schedule: activity blocks per room
 // ---------------------------------------------------------------------------
 
 const SECOND = 1000;
@@ -136,22 +128,11 @@ const start = Math.floor(startDay.getTime() / HOUR) * HOUR;
 
 /** @type {{room: string, from: number, to: number, intensity: number, busy: number}[]} */
 const blocks = [];
-/** @type {{room: string, starts_at: string, ends_at: string, note: string}[]} */
-const labels = [];
-/** @type {{at: string}[]} */
-const arrivals = [];
 
 const at = (dayStart, h, m = 0) => dayStart + h * HOUR + m * MINUTE;
 const jitter = (minutes) => Math.round((rand() - 0.5) * 2 * minutes) * MINUTE;
 const block = (room, from, to, intensity = 0.6, busy = 0.55) =>
   blocks.push({ room, from, to, intensity, busy });
-const label = (room, from, to, note) =>
-  labels.push({
-    room,
-    starts_at: new Date(from).toISOString(),
-    ends_at: new Date(to).toISOString(),
-    note,
-  });
 
 // Local midnights covering the range.
 const midnights = [];
@@ -184,44 +165,23 @@ midnights.forEach((day, i) => {
   }
 });
 
-/** Late arrival through the entrance, with an iOS Shortcuts arrival window. */
-function lateArrival(nightStart, h, m, note) {
+/** Late arrival through the entrance, then the living room and kitchen. */
+function lateArrival(nightStart, h, m) {
   const t = at(nightStart, h, m);
-  arrivals.push({ at: new Date(t - 3 * MINUTE).toISOString() });
   block('Entrance', t, t + 75 * SECOND, 0.8, 0.9);
   block('Living room', t + 20 * SECOND, t + 10 * MINUTE, 0.6, 0.7);
   block('Kitchen', t + 4 * MINUTE, t + 9 * MINUTE, 0.6, 0.7);
-  label('Entrance', t, t + 75 * SECOND, note);
-  label('Living room', t + 20 * SECOND, t + 10 * MINUTE, note);
-  label('Kitchen', t + 4 * MINUTE, t + 9 * MINUTE, note);
 }
 
 // Nights fully inside the range, oldest first (a night = the 00:00–06:00 after a midnight).
 const nights = midnights.filter((m) => m >= start && m + 6 * HOUR <= end);
 const lastNight = nights[nights.length - 1];
 
-if (nights.length > 1) lateArrival(nights[0], 0, 50, 'late arrival (learning period)');
+if (nights.length > 1) lateArrival(nights[0], 0, 50);
 if (lastNight !== undefined) {
-  lateArrival(lastNight, 1, 30, 'late arrival with arrival window');
-  // Interior-first test: storage activity with no entrance activity before it.
-  const t = at(lastNight, poisoning ? 2 : 3, poisoning ? 40 : 10);
+  lateArrival(lastNight, 1, 30);
+  const t = at(lastNight, 3, 10);
   block('Storage', t, t + 3 * MINUTE, 0.7, 0.8);
-  label('Storage', t, t + 3 * MINUTE, 'test walk-in, interior first');
-}
-
-if (poisoning) {
-  const poisonNights = nights.slice(-4);
-  poisonNights.forEach((n, i) => {
-    const from = at(n, 3);
-    const to = at(n, 3, 25);
-    block('Storage', from, to, 0.6, 0.7);
-    label(
-      'Storage',
-      from,
-      to,
-      i < 3 ? `poisoning night ${i + 1} (3 am storage)` : 'poisoning test night 4'
-    );
-  });
 }
 
 // ---------------------------------------------------------------------------
@@ -247,6 +207,7 @@ function frame(device, t) {
   let high = device.floor - 18 + gauss() * 0.8;
   let flux = 0.02 + Math.abs(gauss()) * 0.005;
   let motion = device.sonar ? Math.max(0, Math.round(Math.abs(gauss()) * 0.4)) : 0;
+  let velocity = 0;
 
   if (hvac) {
     rms += 2;
@@ -263,7 +224,11 @@ function frame(device, t) {
     low = Math.max(low, -56 + 10 * a + gauss() * 3);
     high = Math.max(high, -60 + 12 * a + gauss() * 3);
     flux = 0.15 + 0.35 * a + Math.abs(gauss()) * 0.05;
-    if (device.sonar) motion = Math.round(4 + 16 * a + Math.abs(gauss()) * 3);
+    if (device.sonar) {
+      motion = Math.round(4 + 16 * a + Math.abs(gauss()) * 3);
+      // Walking toward or away: signed Doppler speed in m/s.
+      velocity = (rand() < 0.5 ? -1 : 1) * (0.3 + 0.9 * a);
+    }
   }
 
   const r = (x, d = 2) => Math.round(x * 10 ** d) / 10 ** d;
@@ -275,6 +240,7 @@ function frame(device, t) {
     high: r(high),
     flux: r(flux, 4),
     motion,
+    velocity: r(velocity, 3),
   };
 }
 
@@ -311,18 +277,8 @@ const startedAt = Date.now();
 console.log(
   `Night Watch simulator → ${baseUrl}\n` +
     `  ${days} day(s): ${new Date(start).toLocaleString()} → ${new Date(end).toLocaleString()}\n` +
-    `  ${DEVICES.length} devices, ${blocks.length} activity blocks, ${labels.length} labels` +
-    (poisoning ? ', poisoning on' : '')
+    `  ${DEVICES.length} devices, ${blocks.length} activity blocks`
 );
-
-try {
-  for (const a of arrivals)
-    await post('/api/night-watch/arrival', { ...a, simulated: true });
-  await post('/api/night-watch/labels', { labels, simulated: true });
-} catch (error) {
-  console.error(`Could not reach ${baseUrl}: ${error.message}`);
-  process.exit(1);
-}
 
 let seconds = 0;
 let events = 0;
@@ -372,8 +328,7 @@ for (let c = 0, t0 = start; t0 < end; c++, t0 += CHUNK) {
   if (speed > 0) await sleep((t1 - t0) / speed);
 }
 
-const rebuilt = await post('/api/night-watch/baselines/rebuild', {});
 console.log(
   `\nDone in ${Math.round((Date.now() - startedAt) / 1000)} s: ${seconds} device-seconds, ` +
-    `${events} events, ${rebuilt.slots ?? 0} baseline slots. Open ${baseUrl}/night-watch`
+    `${events} events. Open ${baseUrl}/night-watch`
 );
