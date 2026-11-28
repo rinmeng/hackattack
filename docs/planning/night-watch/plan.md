@@ -56,6 +56,7 @@ Each phase is one or more small commits on `feature/afterlife-night-watch`.
 - 2026-11-28: Slots with too little data fall back to the same hour on other days, then to device-wide stats.
 - 2026-11-28: Evaluation scores device-minutes in dead slots only, matching where alerts can fire.
 - 2026-11-28: Extra route `labels` (token) so the simulator can write the entry log.
+- 2026-11-28: Added `DETECTION_MODE = 'instant'` on `feature/night-watch-instant-mode`. Each sensor session scans 30 s of background noise, and any hit above it is a non-escalating "Was this you?" event, with no learning and no arrival context. The learned mode is kept and can be re-enabled.
 
 ## Open questions
 

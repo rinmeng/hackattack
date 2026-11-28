@@ -2,6 +2,13 @@
 
 How to run, demo and tune Afterlife Night Watch. Plan: [plan.md](plan.md). Brief: [prompt.md](prompt.md).
 
+## Detection modes
+
+`DETECTION_MODE` in `lib/night-watch/constants.ts`:
+
+- **`instant` (default on `feature/night-watch-instant-mode`):** no learning. When a sensor starts it scans the background noise for 30 s (`CALIBRATION_MS`); keep the room quiet. After that, any sound or motion clearly above the scan (z ≥ `Z_THRESHOLD`) creates a "Was this you?" event. Events don't escalate and ignore arrival context. The dashboard shows a toast with **Yes, me / Not me** buttons and a browser notification, and the answers form the audit log on the Anomalies tab. To scan again (after moving the sensor or switching on a fan), stop and start the sensor.
+- **`learned`:** the per-hour-of-week baselines, dead slots, fusion tiers and arrival context described below.
+
 ## 1. Database (optional)
 
 Without Supabase the app runs on an in-memory store (data is lost on restart, and a banner says so).
