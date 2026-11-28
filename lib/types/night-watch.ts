@@ -167,8 +167,8 @@ export interface NwFusionRow {
 }
 
 export interface NwPoisoningResult {
-  /** Per-second night-4 scores at 03:00–03:30 for both baselines. */
-  series: { second: number; naive: number; safe: number }[];
+  /** Night 4, minutes after 03:00: max z per minute for both baselines. */
+  series: { minute: number; naive: number; safe: number }[];
   naiveDetected: boolean;
   safeDetected: boolean;
   naiveMaxZ: number;
@@ -188,4 +188,39 @@ export interface NwWalkSeries {
   passive: number | null;
   sonar: number | null;
   fused: number | null;
+}
+
+export interface NwHeatmapRow {
+  device_id: string;
+  room: string;
+  /** 168 values (hour of week), rms_peak median in dB, null when unknown. */
+  medians: (number | null)[];
+  dead: boolean[];
+  /** Events per hour-of-week slot. */
+  events: number[];
+  nights: number;
+}
+
+export interface NwActivityPoint {
+  /** Epoch ms of the bucket start. */
+  t: number;
+  [deviceId: string]: number;
+}
+
+export interface NwCoverage {
+  device_id: string;
+  room: string;
+  /** Share of the last 24 h with readings, 0–100. */
+  coverage: number;
+}
+
+export interface NwEvaluation {
+  labelCount: number;
+  minutes: number;
+  confusion: NwConfusion;
+  roc: NwRocPoint[];
+  operatingPoint: NwRocPoint | null;
+  fusion: NwFusionRow[];
+  weekly: NwWeeklyAlerts[];
+  walk: NwWalkSeries[];
 }

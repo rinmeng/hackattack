@@ -109,6 +109,7 @@ export function SensorClient() {
   useEffect(() => {
     const loaded = loadConfig();
     saveConfig(loaded);
+    // oxlint-disable-next-line react/set-state-in-effect -- syncing once from localStorage (an external system) after mount; reading it during render would break hydration
     setConfig(loaded);
   }, []);
 
@@ -119,30 +120,22 @@ export function SensorClient() {
     };
   }, []);
 
-  // Keep the form in sync when the dashboard has renamed or moved this device.
-  const serverDevice = state.serverDevice;
-  useEffect(() => {
-    if (!serverDevice) return;
-    setConfig((c) => {
-      if (!c) return c;
-      const role: NwRole = serverDevice.role === 'entrance' ? 'entrance' : 'interior';
-      if (
-        c.name === serverDevice.name &&
-        c.room === serverDevice.room &&
-        c.role === role
-      ) {
-        return c;
-      }
-      const next = { ...c, name: serverDevice.name, room: serverDevice.room, role };
-      saveConfig(next);
-      return next;
-    });
-  }, [serverDevice]);
-
   const update = (patch: Partial<SavedConfig>) => {
     setConfig((c) => {
       if (!c) return c;
       const next = { ...c, ...patch };
+      saveConfig(next);
+      return next;
+    });
+  };
+
+  // Keep the form in sync when the dashboard has renamed or moved this device.
+  const syncFromServer = (server: NonNullable<SensorState['serverDevice']>) => {
+    setConfig((c) => {
+      if (!c) return c;
+      const role: NwRole = server.role === 'entrance' ? 'entrance' : 'interior';
+      if (c.name === server.name && c.room === server.room && c.role === role) return c;
+      const next = { ...c, name: server.name, room: server.room, role };
       saveConfig(next);
       return next;
     });
@@ -156,7 +149,10 @@ export function SensorClient() {
       toast.error('Fill in device name, room and ingest token first.');
       return;
     }
-    const engine = new SensorEngine(setState);
+    const engine = new SensorEngine((next) => {
+      setState(next);
+      if (next.serverDevice) syncFromServer(next.serverDevice);
+    });
     engineRef.current = engine;
     await engine.start({ ...config, name: config.name.trim(), room: config.room.trim() });
   };
