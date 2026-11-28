@@ -8,12 +8,14 @@ import type {
   NwIngestPayload,
   NwMode,
   NwRole,
+  NwLiveFrame,
   NwSonarScope,
 } from '@/lib/types';
 
 import {
   FRAME_INTERVAL_MS,
   INGEST_TOKEN_HEADER,
+  LIVE_POST_INTERVAL_MS,
   OFFLINE_BUFFER_MS,
   PASSIVE_FFT_SIZE,
   POST_INTERVAL_MS,
@@ -28,11 +30,13 @@ import {
   SONAR_SWEEP_START_HZ,
   SONAR_SWEEP_STEP_HZ,
   SONAR_TONE_GAIN,
+  TRACE_WINDOW_MS,
 } from '../constants';
 import { median, round } from '../stats';
 import { passiveFeatures } from './features';
 import {
   binOf,
+  dopplerSpeed,
   motionScore,
   spectrumAround,
   toneBandwidth,
@@ -71,6 +75,10 @@ export interface SensorState {
   startedAt: number | null;
   /** Live sonar view (local only, never sent). Null when not running sonar. */
   scope: NwSonarScope | null;
+  /** When the server reported a new event for this sensor (epoch ms, newest last). */
+  alertTimes: number[];
+  /** Last TRACE_WINDOW_MS of frames for the live trace (local only). */
+  history: NwLiveFrame[];
   wakeLock: boolean;
   serverDevice: { name: string; room: string; role: string } | null;
 }
@@ -92,6 +100,8 @@ export const INITIAL_SENSOR_STATE: SensorState = {
   lastOkAt: null,
   startedAt: null,
   scope: null,
+  alertTimes: [],
+  history: [],
   wakeLock: false,
   serverDevice: null,
 };
@@ -127,6 +137,9 @@ export class SensorEngine {
   private calibration: Bandwidth = { left: 0, right: 0 };
   private calibrating = false;
   private frames: NwFrame[] = [];
+  private liveQueue: NwLiveFrame[] = [];
+  private liveTimer: ReturnType<typeof setInterval> | null = null;
+  private livePosting = false;
   private posting = false;
   private failures = 0;
   private nextAttemptAt = 0;
@@ -202,6 +215,7 @@ export class SensorEngine {
       // Frames start right away; sonar joins after the sweep and calibration.
       this.frameTimer = setInterval(() => this.tick(), FRAME_INTERVAL_MS);
       this.postTimer = setInterval(() => void this.flush(), POST_INTERVAL_MS);
+      this.liveTimer = setInterval(() => void this.pushLive(), LIVE_POST_INTERVAL_MS);
 
       if (!config.passiveOnly) await this.enableSonar();
       if (!this.stopped) this.emit({ status: 'running' });
@@ -386,6 +400,7 @@ export class SensorEngine {
     this.prevMag = mag;
 
     let motion = 0;
+    let velocity = 0;
     let scope: NwSonarScope | null = null;
     if (this.toneHz !== null && !this.calibrating && this.state.mode === 'sonar') {
       const buf = this.readSonar();
@@ -393,6 +408,14 @@ export class SensorEngine {
         const toneBin = binOf(this.toneHz, ctx.sampleRate, SONAR_FFT_SIZE);
         const bw = toneBandwidth(buf, toneBin);
         motion = motionScore(bw, this.calibration);
+        // Signed: right of the peak (higher pitch) = toward, left = away.
+        const shiftBins =
+          Math.max(0, bw.right - this.calibration.right) -
+          Math.max(0, bw.left - this.calibration.left);
+        velocity = dopplerSpeed(
+          shiftBins * (ctx.sampleRate / SONAR_FFT_SIZE),
+          this.toneHz
+        );
         const { db, center } = spectrumAround(buf, toneBin, SONAR_SCOPE_BINS);
         scope = {
           db,
@@ -415,8 +438,16 @@ export class SensorEngine {
       high: round(features.high, 2),
       flux: round(features.flux, 4),
       motion: round(motion, 1),
+      velocity: round(velocity, 3),
     };
     this.frames.push(frame);
+    this.liveQueue.push({
+      t: frame.t,
+      rms: frame.rms,
+      motion: frame.motion,
+      velocity: frame.velocity ?? 0,
+    });
+    if (this.liveQueue.length > 50) this.liveQueue.splice(0, this.liveQueue.length - 50);
 
     // Keep at most 60 s while offline.
     const cutoff = Date.now() - OFFLINE_BUFFER_MS;
@@ -431,7 +462,16 @@ export class SensorEngine {
           Math.ceil(drop / (POST_INTERVAL_MS / FRAME_INTERVAL_MS)),
       });
     }
-    this.emit({ lastFrame: frame, buffered: this.frames.length, scope });
+    const live: NwLiveFrame = {
+      t: frame.t,
+      rms: frame.rms,
+      motion: frame.motion,
+      velocity: frame.velocity ?? 0,
+    };
+    const history = [...this.state.history, live].filter(
+      (f) => frame.t - f.t <= TRACE_WINDOW_MS
+    );
+    this.emit({ lastFrame: frame, buffered: this.frames.length, scope, history });
   }
 
   /** Sends whole seconds only, so each second's frames arrive in one batch. */
@@ -486,6 +526,13 @@ export class SensorEngine {
       this.frames = this.frames.filter((f) => f.t > lastT);
       this.failures = 0;
       this.nextAttemptAt = 0;
+      const created =
+        typeof json === 'object' && json !== null
+          ? Number(Reflect.get(json, 'events'))
+          : 0;
+      if (created > 0) {
+        this.emit({ alertTimes: [...this.state.alertTimes, lastT].slice(-20) });
+      }
       this.emit({
         framesSent: this.state.framesSent + ready.length,
         batchesSent: this.state.batchesSent + 1,
@@ -506,6 +553,32 @@ export class SensorEngine {
       });
     } finally {
       this.posting = false;
+    }
+  }
+
+  /**
+   * Pushes the latest frames to the live relay so dashboards draw them as they happen.
+   * Best effort: a failed push is dropped (ingest still stores every second).
+   */
+  private async pushLive() {
+    const config = this.config;
+    if (!config || this.livePosting || this.liveQueue.length === 0) return;
+    const frames = this.liveQueue;
+    this.liveQueue = [];
+    this.livePosting = true;
+    try {
+      await fetch('/api/night-watch/live', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          [INGEST_TOKEN_HEADER]: config.token,
+        },
+        body: JSON.stringify({ deviceId: config.id, frames }),
+      });
+    } catch {
+      // Live view only; nothing to retry.
+    } finally {
+      this.livePosting = false;
     }
   }
 
@@ -536,8 +609,11 @@ export class SensorEngine {
   private teardown() {
     if (this.frameTimer) clearInterval(this.frameTimer);
     if (this.postTimer) clearInterval(this.postTimer);
+    if (this.liveTimer) clearInterval(this.liveTimer);
     this.frameTimer = null;
     this.postTimer = null;
+    this.liveTimer = null;
+    this.liveQueue = [];
     document.removeEventListener('visibilitychange', this.onVisibility);
     this.stopTone();
     this.stream?.getTracks().forEach((t) => t.stop());

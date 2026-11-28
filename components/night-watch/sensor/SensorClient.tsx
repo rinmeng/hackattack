@@ -366,7 +366,15 @@ export function SensorClient() {
         </CardContent>
       </Card>
 
-      {running && <SensorScope scope={state.scope} frame={frame} mode={state.mode} />}
+      {running && (
+        <SensorScope
+          scope={state.scope}
+          frame={frame}
+          mode={state.mode}
+          history={state.history}
+          alertTimes={state.alertTimes}
+        />
+      )}
 
       {state.sweep.length > 0 && (
         <Card>

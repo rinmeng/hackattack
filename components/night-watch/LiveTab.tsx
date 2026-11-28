@@ -5,6 +5,7 @@ import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 
 import { EmptyState } from '@/components/EmptyState';
 import { LiveDeviceChart } from '@/components/night-watch/LiveDeviceChart';
+import { VelocityTrace } from '@/components/night-watch/VelocityTrace';
 import { StatTile } from '@/components/night-watch/StatTile';
 import { Text } from '@/components/Text';
 import {
@@ -28,7 +29,7 @@ import {
   DETECTION_MODE,
 } from '@/lib/night-watch/constants';
 import { fmtAgo, seriesColor } from '@/lib/night-watch/format';
-import type { NwActivityPoint } from '@/lib/types';
+import type { NwActivityPoint, NwDeviceLive } from '@/lib/types';
 import { getDelayClass } from '@/utils/animations';
 import { format } from 'date-fns';
 
@@ -37,7 +38,41 @@ interface LiveTabProps {
 }
 
 export function LiveTab({ activity }: LiveTabProps) {
-  const { devices, serverTime, connected } = useNightWatchStream();
+  const { devices, serverTime, connected, events, live } = useNightWatchStream();
+
+  /** Live 100 ms frames when the relay has them, else the stored 1 s readings. */
+  const traceFor = (d: NwDeviceLive) => {
+    const sonar = d.capabilities?.sonar ?? false;
+    const frames = live[d.device.id] ?? [];
+    const source =
+      frames.length > 0
+        ? frames
+        : d.recent.map((p) => ({
+            t: p.t,
+            rms: p.rms,
+            motion: p.motion,
+            velocity: p.velocity,
+          }));
+    const now = source.length > 0 ? source[source.length - 1].t : serverTime;
+    return {
+      sonar,
+      now,
+      liveFeed: frames.length > 0,
+      points: source.map((f) => ({
+        t: f.t,
+        v: sonar ? f.velocity : f.rms,
+        moving: f.motion > 0,
+      })),
+      markers: events
+        .filter((e) => e.device_id === d.device.id && e.tier !== 'log')
+        .map((e) => ({
+          t: Date.parse(e.ts),
+          // Seconds are stored by their start; shade through the end of the last one.
+          until: Date.parse(e.last_ts) + 1000,
+          label: e.tier === 'escalate' ? 'ESCALATE' : 'ALERT',
+        })),
+    };
+  };
 
   if (devices.length === 0) {
     return (
@@ -91,6 +126,27 @@ export function LiveTab({ activity }: LiveTabProps) {
                 </CardDescription>
               </CardHeader>
               <CardContent className='grid grid-cols-2 gap-2'>
+                <div className='col-span-2 flex flex-col gap-1'>
+                  {(() => {
+                    const trace = traceFor(d);
+                    return (
+                      <>
+                        <VelocityTrace
+                          kind={trace.sonar ? 'velocity' : 'level'}
+                          now={trace.now}
+                          points={trace.points}
+                          markers={trace.markers}
+                        />
+                        <Text variant='caption' size='xs'>
+                          {trace.liveFeed
+                            ? 'Live (10 frames a second)'
+                            : 'Stored 1 s readings (start the sensor again to get the live feed)'}
+                          {trace.sonar ? '' : ' · level shown: no sonar on this device'}
+                        </Text>
+                      </>
+                    );
+                  })()}
+                </div>
                 <div className='col-span-2'>
                   <LiveDeviceChart
                     points={d.recent}

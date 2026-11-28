@@ -2,9 +2,12 @@
 
 import { createContext, useEffect, useMemo, useState } from 'react';
 
+import { TRACE_WINDOW_MS } from '@/lib/night-watch/constants';
 import type {
   NwDeviceLive,
   NwEventRow,
+  NwLiveFrame,
+  NwLiveMessage,
   NwStorageMode,
   NwStreamMessage,
 } from '@/lib/types';
@@ -15,6 +18,8 @@ export interface NightWatchStreamValue {
   serverTime: number;
   devices: NwDeviceLive[];
   events: NwEventRow[];
+  /** Last 10 s of 100 ms frames per device id, relayed live from the sensors. */
+  live: Record<string, NwLiveFrame[]>;
   /** Applies a local change (e.g. an answered event) before the next tick confirms it. */
   patchEvent: (event: NwEventRow) => void;
 }
@@ -50,6 +55,7 @@ export function NightWatchStreamProvider({
   const [events, setEvents] = useState(initialEvents);
   const [storage, setStorage] = useState(initialStorage);
   const [serverTime, setServerTime] = useState(initialServerTime);
+  const [live, setLive] = useState<Record<string, NwLiveFrame[]>>({});
 
   useEffect(() => {
     const source = new EventSource('/api/night-watch/stream');
@@ -70,6 +76,27 @@ export function NightWatchStreamProvider({
     return () => source.close();
   }, []);
 
+  // Live frames, as they arrive (several times a second per sensor; not stored).
+  useEffect(() => {
+    const source = new EventSource('/api/night-watch/live');
+    source.onmessage = (message: MessageEvent<string>) => {
+      try {
+        const data: NwLiveMessage = JSON.parse(message.data);
+        if (data.frames.length === 0) return;
+        const latest = data.frames[data.frames.length - 1].t;
+        setLive((current) => ({
+          ...current,
+          [data.deviceId]: [...(current[data.deviceId] ?? []), ...data.frames].filter(
+            (f) => latest - f.t <= TRACE_WINDOW_MS
+          ),
+        }));
+      } catch {
+        // Ignore a malformed batch.
+      }
+    };
+    return () => source.close();
+  }, []);
+
   const value = useMemo<NightWatchStreamValue>(
     () => ({
       connected,
@@ -77,9 +104,10 @@ export function NightWatchStreamProvider({
       serverTime,
       devices,
       events,
+      live,
       patchEvent: (event) => setEvents((current) => mergeEvents(current, [event])),
     }),
-    [connected, storage, serverTime, devices, events]
+    [connected, storage, serverTime, devices, events, live]
   );
 
   return (

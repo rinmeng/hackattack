@@ -10,21 +10,16 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui';
-import { SCOPE_HISTORY_FRAMES } from '@/lib/night-watch/constants';
+import { VelocityTrace } from '@/components/night-watch/VelocityTrace';
 import { dopplerSpeed } from '@/lib/night-watch/sensor/sonar';
-import type { NwFrame, NwMode, NwSonarScope } from '@/lib/types';
+import type { NwFrame, NwLiveFrame, NwMode, NwSonarScope } from '@/lib/types';
 
 interface SensorScopeProps {
   scope: NwSonarScope | null;
   frame: NwFrame | null;
   mode: NwMode;
-}
-
-interface HistoryPoint {
-  t: number;
-  left: number;
-  right: number;
-  rms: number;
+  history: NwLiveFrame[];
+  alertTimes: number[];
 }
 
 /** Theme colours, read when drawing (never during render). */
@@ -137,75 +132,19 @@ function drawSpectrum(canvas: HTMLCanvasElement, scope: NwSonarScope) {
   ctx.fillText(`+${span} Hz`, w - 2, h);
 }
 
-function drawHistory(canvas: HTMLCanvasElement, history: HistoryPoint[], sonar: boolean) {
-  const p = prepare(canvas);
-  if (!p) return;
-  const { ctx, w, h } = p;
-  const c = palette(canvas);
-  if (history.length < 2) return;
-  const x = (i: number) => (i / (SCOPE_HISTORY_FRAMES - 1)) * w;
-
-  ctx.strokeStyle = c.border;
-  ctx.beginPath();
-  ctx.moveTo(0, h / 2);
-  ctx.lineTo(w, h / 2);
-  ctx.stroke();
-
-  const offset = SCOPE_HISTORY_FRAMES - history.length;
-  const line = (values: number[], color: string, y: (v: number) => number) => {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    values.forEach((v, i) =>
-      i === 0 ? ctx.moveTo(x(i + offset), y(v)) : ctx.lineTo(x(i + offset), y(v))
-    );
-    ctx.stroke();
-    ctx.lineWidth = 1;
-  };
-
-  if (sonar) {
-    // Toward (right shift) plotted up, away (left shift) plotted down.
-    const max = Math.max(6, ...history.map((p) => Math.max(p.left, p.right)));
-    line(
-      history.map((p) => p.right),
-      c.toward,
-      (v) => h / 2 - (v / max) * (h / 2 - 4)
-    );
-    line(
-      history.map((p) => p.left),
-      c.away,
-      (v) => h / 2 + (v / max) * (h / 2 - 4)
-    );
-  } else {
-    const values = history.map((p) => p.rms);
-    const lo = Math.min(...values) - 3;
-    const hi = Math.max(...values) + 3;
-    line(values, c.fg, (v) => h - 4 - ((v - lo) / (hi - lo)) * (h - 8));
-  }
-}
-
-/** Live, local-only view: sonar tone spread (Doppler) and a rolling history. */
-export function SensorScope({ scope, frame, mode }: SensorScopeProps) {
+/** Live, local-only view: sonar tone spread and a scrolling velocity trace. */
+export function SensorScope({
+  scope,
+  frame,
+  mode,
+  history,
+  alertTimes,
+}: SensorScopeProps) {
   const spectrumRef = useRef<HTMLCanvasElement | null>(null);
-  const historyRef = useRef<HTMLCanvasElement | null>(null);
-  const history = useRef<HistoryPoint[]>([]);
 
   useEffect(() => {
-    if (!frame) return;
-    const list = history.current;
-    if (list.length > 0 && list[list.length - 1].t === frame.t) return;
-    list.push({
-      t: frame.t,
-      left: scope ? Math.max(0, scope.left - scope.calLeft) : 0,
-      right: scope ? Math.max(0, scope.right - scope.calRight) : 0,
-      rms: frame.rms,
-    });
-    if (list.length > SCOPE_HISTORY_FRAMES)
-      list.splice(0, list.length - SCOPE_HISTORY_FRAMES);
     if (scope && spectrumRef.current) drawSpectrum(spectrumRef.current, scope);
-    if (historyRef.current)
-      drawHistory(historyRef.current, list, mode === 'sonar' && scope !== null);
-  }, [frame, scope, mode]);
+  }, [scope]);
 
   if (!frame) return null;
 
@@ -227,10 +166,10 @@ export function SensorScope({ scope, frame, mode }: SensorScopeProps) {
       <CardHeader>
         <CardTitle>Live view</CardTitle>
         <CardDescription>
-          Drawn on this device only; none of this is sent.{' '}
+          Drawn on this device; the dashboard gets the same trace from the numbers sent.{' '}
           {sonar
             ? 'Bars are the echo of the inaudible tone. Movement spreads energy to the sides: right (red) is moving toward the device, left (blue) is moving away. Grey is the still width from calibration; the dashed line is the 10% edge.'
-            : 'Overall level over the last 15 seconds.'}
+            : 'Sonar isn\u2019t running on this device, so the trace shows sound level instead of velocity.'}
         </CardDescription>
       </CardHeader>
       <CardContent className='flex flex-col gap-3'>
@@ -249,17 +188,16 @@ export function SensorScope({ scope, frame, mode }: SensorScopeProps) {
             </Text>
           </>
         )}
-        <canvas
-          ref={historyRef}
-          className='h-28 w-full'
-          role='img'
-          aria-label={sonar ? 'Doppler shift over time' : 'Sound level over time'}
+        <VelocityTrace
+          kind={sonar ? 'velocity' : 'level'}
+          now={frame.t}
+          points={history.map((f) => ({
+            t: f.t,
+            v: sonar ? f.velocity : f.rms,
+            moving: f.motion > 0,
+          }))}
+          markers={alertTimes.map((t) => ({ t, label: 'ALERT' }))}
         />
-        <Text variant='caption' size='xs'>
-          {sonar
-            ? 'Last 15 s: red above the line = toward, blue below = away (bins beyond calibration).'
-            : `Last 15 s of level (now ${frame.rms} dB). Sonar isn't available on this device, so there's no Doppler view.`}
-        </Text>
       </CardContent>
     </Card>
   );

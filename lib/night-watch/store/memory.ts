@@ -169,6 +169,7 @@ export function createMemoryStore(): NightWatchStore {
           band_high: r.band_high,
           flux: r.flux,
           motion: r.motion ?? 0,
+          velocity: r.velocity ?? 0,
           mode: r.mode,
           simulated: r.simulated ?? false,
           z_passive: r.z_passive ?? null,

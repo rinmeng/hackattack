@@ -8,6 +8,12 @@ import type { NwFeature } from '@/lib/types';
 
 /** How often the sensor computes a feature frame. setInterval, not rAF (see README). */
 export const FRAME_INTERVAL_MS = 100;
+/** How often the sensor pushes its latest frames to the live relay (not stored). */
+export const LIVE_POST_INTERVAL_MS = 200;
+/** Velocity trace: seconds of history shown. */
+export const TRACE_WINDOW_MS = 10_000;
+/** Velocity trace: y range in m/s either side of zero. */
+export const TRACE_RANGE_MPS = 1.5;
 /** How often the sensor POSTs finished seconds to the ingest route. */
 export const POST_INTERVAL_MS = 500;
 /** Frames kept while the server is unreachable; older ones are dropped. */
@@ -52,8 +58,6 @@ export const SONAR_MAX_SCAN_BINS = 40;
 export const SONAR_PEAK_SEARCH_BINS = 3;
 /** Sensor page sonar view: bins shown either side of the tone's peak. */
 export const SONAR_SCOPE_BINS = 30;
-/** Sensor page rolling charts: frames kept (100 ms each, so 15 s). */
-export const SCOPE_HISTORY_FRAMES = 150;
 /** Speed of sound in m/s, for the Doppler readout: shift = 2 v f0 / c. */
 export const SPEED_OF_SOUND = 343;
 

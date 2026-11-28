@@ -14,6 +14,8 @@ export interface SecondAggregate {
   band_high: number;
   flux: number;
   motion: number;
+  /** The second's velocity with the largest magnitude (sign kept). */
+  velocity: number;
 }
 
 /** Mean and peak RMS, mean bands, max flux, max motion per whole second. */
@@ -36,5 +38,10 @@ export function aggregateFrames(frames: readonly NwFrame[]): SecondAggregate[] {
       band_high: mean(list.map((f) => f.high)),
       flux: Math.max(...list.map((f) => f.flux)),
       motion: Math.max(...list.map((f) => f.motion)),
+      velocity: list.reduce(
+        (best, f) =>
+          Math.abs(f.velocity ?? 0) > Math.abs(best) ? (f.velocity ?? 0) : best,
+        0
+      ),
     }));
 }

@@ -27,6 +27,7 @@ export async function loadDevicesLive(
         t: Date.parse(r.ts),
         rms: r.rms_peak,
         motion: r.motion,
+        velocity: r.velocity,
         z: Math.max(r.z_passive ?? 0, r.z_motion ?? 0),
       }));
       const lastSeen = device.last_seen_at ? Date.parse(device.last_seen_at) : 0;

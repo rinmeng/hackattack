@@ -79,6 +79,7 @@ export async function GET(request: Request) {
             'band_high',
             'flux',
             'motion',
+            'velocity',
             'mode',
             'simulated',
             'z_passive',

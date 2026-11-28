@@ -33,6 +33,8 @@ export interface NwFrame {
   flux: number;
   /** Sonar Doppler score: shifted bins beyond the still calibration. 0 when passive. */
   motion: number;
+  /** Signed Doppler velocity in m/s, positive = toward the sensor. 0 when passive. */
+  velocity?: number;
 }
 
 export type NwCapabilities = {
@@ -120,8 +122,23 @@ export interface NwLivePoint {
   t: number;
   rms: number;
   motion: number;
+  velocity: number;
   /** max(z sound, z motion) at ingest. */
   z: number;
+}
+
+/** One 100 ms frame relayed live to the dashboard (not stored). */
+export interface NwLiveFrame {
+  t: number;
+  rms: number;
+  motion: number;
+  velocity: number;
+}
+
+/** A batch of live frames from one device, as sent over /api/night-watch/live. */
+export interface NwLiveMessage {
+  deviceId: string;
+  frames: NwLiveFrame[];
 }
 
 /** A device as the dashboard shows it. */
