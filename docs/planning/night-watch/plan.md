@@ -1,7 +1,7 @@
 # Afterlife Night Watch
 
-**Status:** Draft
-**Issue:** None yet
+**Status:** In progress (MVP built; on-device audio test pending)
+**Issue:** None (no ticket for now, per owner)
 **Owner:** rin
 **Last updated:** 2026-11-28
 
@@ -16,11 +16,11 @@ Turn old laptops and phones into camera-free sensors, using passive audio featur
 
 ## Areas affected
 
-- [ ] Database: one migration `night_watch` with 8 `nw_` tables, RLS enabled, no anon policies
-- [ ] Server: `app/api/night-watch/*` route handlers, `lib/night-watch/` store and detection
-- [ ] UI: `/night-watch` dashboard, `/night-watch/sensor`, `components/night-watch/*`
-- [ ] Auth: none (sensors use a shared ingest token, and all DB access goes through `createAdminClient()`)
-- [ ] Config / env vars: `NIGHT_WATCH_INGEST_TOKEN` (server only) in `.env.example`
+- [x] Database: one migration `night_watch` with 8 `nw_` tables, RLS enabled, no anon policies
+- [x] Server: `app/api/night-watch/*` route handlers, `lib/night-watch/` store and detection
+- [x] UI: `/night-watch` dashboard, `/night-watch/sensor`, `components/night-watch/*`
+- [x] Auth: none (sensors use a shared ingest token, and all DB access goes through `createAdminClient()`)
+- [x] Config / env vars: `NIGHT_WATCH_INGEST_TOKEN` (server only) in `.env.example`
 
 Only these existing files may change: one `navLinks` entry in `components/Navbar.tsx`, `export * from './night-watch';` in `lib/types/index.ts`, `.env.example`, and a regenerated `lib/types/database.ts`.
 
@@ -36,29 +36,38 @@ Migration: `supabase/migrations/<timestamp>_night_watch.sql` (not yet created). 
 
 Each phase is one or more small commits on `feature/afterlife-night-watch`.
 
-1. [ ] **Sensor page:** `app/night-watch/sensor/page.tsx`, `components/night-watch/SensorClient.tsx`, `lib/night-watch/audio/{features,sonar}.ts`, `lib/night-watch/constants.ts`
-2. [ ] **Data and ingest:** `supabase/migrations/*_night_watch.sql`, regenerated `lib/types/database.ts`, `lib/types/night-watch.ts`, `lib/night-watch/store/{index,supabase,memory}.ts`, `app/api/night-watch/{ingest,stream,events/[id],arrival,baselines/rebuild,export}/route.ts`, `.env.example`
-3. [ ] **Detection:** `lib/night-watch/{baseline,score,fusion,context,drift}.ts`
-4. [ ] **Dashboard:** `app/night-watch/page.tsx`, `components/night-watch/{LiveTab,AnomaliesTab,PatternsTab,DevicesTab,HealthTab,InMemoryBanner}.tsx`, Navbar link
-5. [ ] **Evaluation:** `components/night-watch/EvaluationTab.tsx` plus `lib/night-watch/eval/{roc,confusion,poisoning}.ts`
-6. [ ] **Simulator:** `scripts/night-watch/simulate.mjs`
+1. [x] **Sensor page:** `app/night-watch/sensor/page.tsx`, `components/night-watch/sensor/SensorClient.tsx`, `lib/night-watch/sensor/{engine,features,sonar}.ts`, `lib/night-watch/constants.ts`
+2. [x] **Data and ingest:** `supabase/migrations/20261128200603_night_watch.sql`, regenerated `lib/types/database.ts`, `lib/types/night-watch.ts`, `lib/night-watch/store/{index,types,supabase,memory}.ts`, `lib/night-watch/{schema,auth,aggregate}.ts`, `app/api/night-watch/{ingest,stream,events/[id],arrival,labels,baselines/rebuild,export}/route.ts`, `.env.example`
+3. [x] **Detection:** `lib/night-watch/{stats,time,baseline,fusion,engine,live}.ts`
+4. [x] **Dashboard:** `app/night-watch/{page,actions}.ts(x)`, `components/night-watch/{AlertCenter,LiveTab,AnomaliesTab,PatternsTab,DriftPanel,RebuildButton,DevicesTab,HealthTab,StatTile,StorageBanner}.tsx`, `contexts/NightWatchStreamContext.tsx`, `hooks/use-night-watch-stream.ts`, `lib/night-watch/{dashboard,format,client-api}.ts`, Navbar link
+5. [x] **Evaluation:** `components/night-watch/EvaluationTab.tsx`, `lib/night-watch/evaluation.ts`
+6. [x] **Simulator:** `scripts/night-watch/simulate.mjs`
+7. [x] **Runbook:** [runbook.md](runbook.md) (run steps, phone certificate, tuning guide)
 
 ## Decisions
 
 - 2026-11-28: Admin client for all `nw_*` access, because sensors and the local demo aren't signed-in users.
 - 2026-11-28: In-memory store behind the same interface when Supabase isn't configured.
+- 2026-11-28: Heavy aggregates (slot median/MAD, nights, per-minute scores) run as SQL functions that return jsonb, because PostgREST caps responses at 1,000 rows and each device writes 86,400 rows a day.
+- 2026-11-28: Extra columns beyond the brief: `nw_readings.z_passive/z_motion`, `nw_events.last_ts/raw_tier/context/reason/escalates/simulated/created_at`, `nw_devices.health`, `simulated` on context and labels.
+- 2026-11-28: The sensor posts only whole seconds, so each 1 s row is aggregated from one batch and retries are idempotent (upsert on `device_id, ts`).
+- 2026-11-28: The "2+ sensors agree" and "interior first" escalations apply only in dead slots (or under a hard rule), so busy daytime activity isn't escalated.
+- 2026-11-28: Context is decided at an event's first second and kept for merged seconds. Inside an arrival window, "entrance first" means any entrance hit since the window opened (at most 15 minutes back).
+- 2026-11-28: Slots with too little data fall back to the same hour on other days, then to device-wide stats.
+- 2026-11-28: Evaluation scores device-minutes in dead slots only, matching where alerts can fire.
+- 2026-11-28: Extra route `labels` (token) so the simulator can write the entry log.
 
 ## Open questions
 
-- Should a GitHub issue be opened to track this?
-- Should the orchestrator skill be used? (Not started without an explicit yes.)
+- On-device validation: Chrome on a MacBook (sonar) and Safari/iOS (passive fallback) haven't been tested on real hardware yet.
+- The dashboard has no sign-in; anyone on the LAN can view it and answer events. Is that acceptable beyond the demo?
 
 ## Done when
 
-- [ ] `pnpm format`, `pnpm check`, `pnpm build` pass; `pnpm db:types:check` passes
-- [ ] With Supabase, `node scripts/night-watch/simulate.mjs --days 3` fills tables and every tab shows real charts
-- [ ] Without Supabase, the app builds and runs on the in-memory store with a banner
+- [x] `pnpm format`, `pnpm check`, `pnpm build` pass; `pnpm db:types:check` passes
+- [x] With Supabase, `node scripts/night-watch/simulate.mjs --days 3` fills tables and every tab shows real charts
+- [x] Without Supabase, the app builds and runs on the in-memory store with a banner
 - [ ] Sensor works in Chrome on MacBook (sonar + passive) and degrades to passive in Safari with a reason shown
-- [ ] Entrance-first arrival in an arrival window is downgraded; interior-first activity is upgraded
-- [ ] Poisoning test: naive baseline misses night 4, safe baseline flags it
-- [ ] `git diff --stat main...HEAD` shows only new files plus the allowed edits
+- [x] Entrance-first arrival in an arrival window is downgraded; interior-first activity is upgraded
+- [x] Poisoning test: naive baseline misses night 4, safe baseline flags it
+- [x] `git diff --stat main...HEAD` shows only new files plus the allowed edits
