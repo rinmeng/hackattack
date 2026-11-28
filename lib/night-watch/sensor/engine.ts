@@ -22,6 +22,7 @@ import {
   RETRY_BASE_MS,
   RETRY_MAX_MS,
   SONAR_CALIBRATION_MS,
+  SONAR_COUNTDOWN_S,
   SONAR_FFT_SIZE,
   SONAR_MIN_SNR_DB,
   SONAR_SCOPE_BINS,
@@ -77,6 +78,8 @@ export interface SensorState {
   scanUntil: number | null;
   /** Detector readout for the last 100 ms (local only): strongest echo z, guard z, run. */
   echo: { z: number; guardZ: number; calibrating: boolean } | null;
+  /** Seconds left before the still baseline starts recording, or null. */
+  countdown: number | null;
   wakeLock: boolean;
   serverDevice: { name: string; room: string; role: string } | null;
 }
@@ -102,6 +105,7 @@ export const INITIAL_SENSOR_STATE: SensorState = {
   history: [],
   scanUntil: null,
   echo: null,
+  countdown: null,
   wakeLock: false,
   serverDevice: null,
 };
@@ -359,8 +363,14 @@ export class SensorEngine {
     // Still calibration: measure the tone's own bandwidth for 3 s.
     this.startTone(best.hz);
     this.toneHz = best.hz;
-    this.emit({ status: 'calibrating' });
     this.calibrating = true;
+    // Give whoever tapped Start time to step back before the baseline records.
+    for (let n = SONAR_COUNTDOWN_S; n > 0 && !this.stopped; n--) {
+      this.emit({ status: 'calibrating', countdown: n });
+      await sleep(1000);
+    }
+    if (this.stopped) return;
+    this.emit({ status: 'calibrating', countdown: null });
     const lefts: number[] = [];
     const rights: number[] = [];
     const leftFracs: number[] = [];

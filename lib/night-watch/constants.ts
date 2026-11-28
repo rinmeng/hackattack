@@ -46,6 +46,8 @@ export const SONAR_SETTLE_MS = 250;
 export const SONAR_TONE_GAIN = 0.2;
 /** Length of the "stay still" calibration that measures the tone's own bandwidth. */
 export const SONAR_CALIBRATION_MS = 3_000;
+/** Seconds counted down before that calibration, so you can step back from the device. */
+export const SONAR_COUNTDOWN_S = 3;
 /** Bins above this fraction of the peak count as part of the tone (SoundWave: 10%). */
 export const SONAR_EDGE_RATIO = 0.1;
 /** A second peak above this fraction of the peak extends the scan (SoundWave: 30%). */

@@ -317,9 +317,21 @@ export function SensorClient() {
           <CardTitle className='flex items-center gap-2'>
             Status
             <Badge variant={state.status === 'running' ? 'default' : 'outline'}>
-              {STATUS_LABEL[state.status]}
+              {state.countdown !== null
+                ? `Baseline starts in ${state.countdown}…`
+                : STATUS_LABEL[state.status]}
             </Badge>
           </CardTitle>
+          {state.countdown !== null && (
+            <div className='flex items-baseline gap-3 pt-2' aria-live='polite'>
+              <Text variant='hd-xl' className='tabular-nums'>
+                {state.countdown}
+              </Text>
+              <Text variant='muted' size='sm'>
+                Step back and keep still: the sonar baseline records for 3 s after this.
+              </Text>
+            </div>
+          )}
         </CardHeader>
         <CardContent className='grid grid-cols-2 gap-3 md:grid-cols-4'>
           <StatTile

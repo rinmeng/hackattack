@@ -5,7 +5,7 @@ How to run, demo and tune the barebones Night Watch on `feature/night-watch-inst
 ## How it works
 
 1. A sensor (old laptop or phone) opens `/night-watch/sensor` and starts. For the first 30 s (`CALIBRATION_MS`) it scans the room's background noise, so keep the room quiet.
-2. The sensor also measures the sonar's still baseline on the device (3 s after the sweep). It then checks each frame 50 times a second, like `feature/afterlife-sonar`:
+2. The sensor also measures the sonar's still baseline on the device: after the sweep it counts down 3 s so you can step back, then records 3 s. It then checks each frame 50 times a second, like `feature/afterlife-sonar`:
    - **Noise check:** energy in the 16–16.8 kHz guard band below the tone. Claps, talk and keys raise it, and those frames (plus 250 ms after) are dropped and shown as **noise, ignored**.
    - **Echo energy:** the echo on one side of the tone must be well above the still level (z ≥ 3) and sit at least 2 bins out, so it's a Doppler shift rather than the tone's own lobe.
    - **Sustained:** that for 6 checks in a row (about 120 ms), in any direction, so a wave counts as well as walking toward or away.
