@@ -134,7 +134,7 @@ export class SensorEngine {
   private passiveBuf: Float32Array<ArrayBuffer> | null = null;
   private sonarBuf: Float32Array<ArrayBuffer> | null = null;
   private toneHz: number | null = null;
-  private calibration: Bandwidth = { left: 0, right: 0 };
+  private calibration: Bandwidth = { left: 0, right: 0, leftFrac: 0, rightFrac: 0 };
   private calibrating = false;
   private frames: NwFrame[] = [];
   private liveQueue: NwLiveFrame[] = [];
@@ -359,6 +359,8 @@ export class SensorEngine {
     this.calibrating = true;
     const lefts: number[] = [];
     const rights: number[] = [];
+    const leftFracs: number[] = [];
+    const rightFracs: number[] = [];
     const until = Date.now() + SONAR_CALIBRATION_MS;
     while (Date.now() < until && !this.stopped) {
       const buf = this.readSonar();
@@ -366,10 +368,17 @@ export class SensorEngine {
         const bw = toneBandwidth(buf, binOf(best.hz, ctx.sampleRate, SONAR_FFT_SIZE));
         lefts.push(bw.left);
         rights.push(bw.right);
+        leftFracs.push(bw.leftFrac);
+        rightFracs.push(bw.rightFrac);
       }
       await sleep(FRAME_INTERVAL_MS);
     }
-    this.calibration = { left: median(lefts), right: median(rights) };
+    this.calibration = {
+      left: median(lefts),
+      right: median(rights),
+      leftFrac: median(leftFracs),
+      rightFrac: median(rightFracs),
+    };
     this.calibrating = false;
     this.emit({
       mode: 'sonar',
@@ -409,9 +418,10 @@ export class SensorEngine {
         const bw = toneBandwidth(buf, toneBin);
         motion = motionScore(bw, this.calibration);
         // Signed: right of the peak (higher pitch) = toward, left = away.
+        // Fractional edges, so speed moves smoothly instead of in ~0.1 m/s steps.
         const shiftBins =
-          Math.max(0, bw.right - this.calibration.right) -
-          Math.max(0, bw.left - this.calibration.left);
+          Math.max(0, bw.rightFrac - this.calibration.rightFrac) -
+          Math.max(0, bw.leftFrac - this.calibration.leftFrac);
         velocity = dopplerSpeed(
           shiftBins * (ctx.sampleRate / SONAR_FFT_SIZE),
           this.toneHz

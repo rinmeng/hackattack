@@ -37,8 +37,15 @@ export function toneSnr(freqDb: Float32Array, bin: number) {
 }
 
 export interface Bandwidth {
+  /** Whole bins either side of the peak above the 10% edge (SoundWave's count). */
   left: number;
   right: number;
+  /**
+   * The same edges to a fraction of a bin: where the amplitude actually crosses 10%,
+   * by linear interpolation. Used for a smooth velocity reading.
+   */
+  leftFrac: number;
+  rightFrac: number;
 }
 
 /**
@@ -51,7 +58,16 @@ export function toneBandwidth(freqDb: Float32Array, bin: number): Bandwidth {
   const amp = (i: number) =>
     i > 0 && i < freqDb.length && Number.isFinite(freqDb[i]) ? 10 ** (freqDb[i] / 20) : 0;
   const peak = amp(p);
-  if (peak <= 0) return { left: 0, right: 0 };
+  if (peak <= 0) return { left: 0, right: 0, leftFrac: 0, rightFrac: 0 };
+  const threshold = SONAR_EDGE_RATIO * peak;
+
+  /** Edge bin plus the fraction of the next bin before amplitude drops below 10%. */
+  const fractional = (dir: 1 | -1, edge: number): number => {
+    const inside = edge === 0 ? peak : amp(p + dir * edge);
+    const outside = amp(p + dir * (edge + 1));
+    if (inside <= outside) return edge;
+    return edge + Math.min(1, Math.max(0, (inside - threshold) / (inside - outside)));
+  };
 
   const scan = (dir: 1 | -1): number => {
     let edge = 0;
@@ -77,7 +93,14 @@ export function toneBandwidth(freqDb: Float32Array, bin: number): Bandwidth {
     return edge;
   };
 
-  return { left: scan(-1), right: scan(1) };
+  const left = scan(-1);
+  const right = scan(1);
+  return {
+    left,
+    right,
+    leftFrac: fractional(-1, left),
+    rightFrac: fractional(1, right),
+  };
 }
 
 /** Total shifted bins beyond the still calibration (0 = no motion). */

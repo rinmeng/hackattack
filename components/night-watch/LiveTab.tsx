@@ -91,7 +91,7 @@ export function LiveTab({ activity }: LiveTabProps) {
           ? 'Live: updates every second. Each card shows the last minute: level line, motion bars (sonar devices), red dots above the background.'
           : 'Reconnecting to the live stream…'}
       </Text>
-      <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-3'>
+      <div className='grid gap-4 lg:grid-cols-2'>
         {devices.map((d, i) => {
           const r = d.latest;
           const mode = d.capabilities?.sonar ? 'Sonar + passive' : 'Passive only';
