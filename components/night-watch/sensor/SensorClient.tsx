@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import { Info, Mic, MicOff, Radio, ShieldCheck } from 'lucide-react';
+import { Info, Mic, MicOff, Radio, ShieldCheck, Waves } from 'lucide-react';
 
 import { StatTile } from '@/components/night-watch/StatTile';
 import { Text } from '@/components/Text';
@@ -26,7 +26,11 @@ import {
   Switch,
 } from '@/components/ui';
 import { useToast } from '@/hooks/use-toast';
-import { SONAR_MIN_SNR_DB } from '@/lib/night-watch/constants';
+import {
+  CALIBRATION_MS,
+  DETECTION_MODE,
+  SONAR_MIN_SNR_DB,
+} from '@/lib/night-watch/constants';
 import {
   INITIAL_SENSOR_STATE,
   SensorEngine,
@@ -272,6 +276,32 @@ export function SensorClient() {
           <Info />
           <AlertTitle>Last error</AlertTitle>
           <AlertDescription>{state.lastError}</AlertDescription>
+        </Alert>
+      )}
+
+      {DETECTION_MODE === 'instant' && running && state.startedAt !== null && frame && (
+        <Alert>
+          <Waves />
+          {frame.t < state.startedAt + CALIBRATION_MS ? (
+            <>
+              <AlertTitle>
+                Scanning background noise:{' '}
+                {Math.ceil((state.startedAt + CALIBRATION_MS - frame.t) / 1000)} s left
+              </AlertTitle>
+              <AlertDescription>
+                Keep the room quiet and still. Anything clearly louder or busier than this
+                afterwards asks &ldquo;Was this you?&rdquo; on the dashboard.
+              </AlertDescription>
+            </>
+          ) : (
+            <>
+              <AlertTitle>Watching</AlertTitle>
+              <AlertDescription>
+                Background noise scanned. Restart the sensor to scan again (e.g. after
+                moving it or switching on a fan).
+              </AlertDescription>
+            </>
+          )}
         </Alert>
       )}
 

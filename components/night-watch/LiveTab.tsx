@@ -21,7 +21,11 @@ import {
   type ChartConfig,
 } from '@/components/ui';
 import { useNightWatchStream } from '@/hooks/use-night-watch-stream';
-import { COLD_START_NIGHTS } from '@/lib/night-watch/constants';
+import {
+  CALIBRATION_MS,
+  COLD_START_NIGHTS,
+  DETECTION_MODE,
+} from '@/lib/night-watch/constants';
 import { fmtAgo, seriesColor } from '@/lib/night-watch/format';
 import type { NwActivityPoint } from '@/lib/types';
 import { getDelayClass } from '@/utils/animations';
@@ -102,9 +106,15 @@ export function LiveTab({ activity }: LiveTabProps) {
                   className='col-span-2'
                   label='Health'
                   value={
-                    learning
-                      ? `Learning: ${d.nights} of ${COLD_START_NIGHTS} nights`
-                      : `Baseline ready (${d.nights} nights)`
+                    DETECTION_MODE === 'instant'
+                      ? !d.online
+                        ? 'Offline'
+                        : d.health && serverTime < d.health.startedAt + CALIBRATION_MS
+                          ? 'Scanning background noise…'
+                          : 'Watching (noise scanned)'
+                      : learning
+                        ? `Learning: ${d.nights} of ${COLD_START_NIGHTS} nights`
+                        : `Baseline ready (${d.nights} nights)`
                   }
                   hint={
                     d.health

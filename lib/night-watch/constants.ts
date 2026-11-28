@@ -85,6 +85,19 @@ export const MAD_FLOOR: Record<NwFeature, number> = {
   flux: 0.02,
   motion: 1,
 };
+/**
+ * How detection works:
+ * - 'instant': no learning. Each sensor scans the background noise for
+ *   CALIBRATION_MS after it starts, then any sound or motion clearly above that
+ *   (z >= Z_THRESHOLD) becomes a "Was this you?" event. No arrival or entrance context.
+ * - 'learned': per-hour-of-week baselines after COLD_START_NIGHTS nights, with dead
+ *   slots, fusion tiers and arrival context.
+ */
+export const DETECTION_MODE: 'instant' | 'learned' = 'instant';
+/** Instant mode: background-noise scan at the start of each sensor session. */
+export const CALIBRATION_MS = 30_000;
+/** Instant mode: fewest calibration seconds needed to trust the scan. */
+export const CALIBRATION_MIN_SECONDS = 20;
 /** z at or above this is a hit (activity worth an event). */
 export const Z_THRESHOLD = 4;
 /** Lower z that counts as activity when a hard rule covers the room and time. */

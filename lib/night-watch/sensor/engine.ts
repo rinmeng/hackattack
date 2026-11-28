@@ -58,6 +58,8 @@ export interface SensorState {
   droppedFrames: number;
   lastError: string | null;
   lastOkAt: number | null;
+  /** Epoch ms this sensor session started (instant mode scans the noise from here). */
+  startedAt: number | null;
   wakeLock: boolean;
   serverDevice: { name: string; room: string; role: string } | null;
 }
@@ -77,6 +79,7 @@ export const INITIAL_SENSOR_STATE: SensorState = {
   droppedFrames: 0,
   lastError: null,
   lastOkAt: null,
+  startedAt: null,
   wakeLock: false,
   serverDevice: null,
 };
@@ -129,7 +132,7 @@ export class SensorEngine {
     this.config = config;
     this.stopped = false;
     this.startedAt = Date.now();
-    this.emit({ ...INITIAL_SENSOR_STATE, status: 'starting' });
+    this.emit({ ...INITIAL_SENSOR_STATE, status: 'starting', startedAt: this.startedAt });
     try {
       if (typeof AudioContext === 'undefined') {
         throw new Error('This browser has no Web Audio support.');

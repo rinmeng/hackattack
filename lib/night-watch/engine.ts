@@ -27,7 +27,10 @@ import {
   AGREEMENT_WINDOW_MS,
   ARRIVAL_WINDOW_MS,
   CACHE_TTL_MS,
+  CALIBRATION_MIN_SECONDS,
+  CALIBRATION_MS,
   COLD_START_NIGHTS,
+  DETECTION_MODE,
   ENTRANCE_LOOKBACK_MS,
   ESCALATE_AFTER_MS,
   EVENT_MERGE_MS,
@@ -72,9 +75,16 @@ interface ModelEntry {
   rowsAtBuild: number;
 }
 
+/** Instant mode: the background-noise scan of a device's current sensor session. */
+interface SessionEntry {
+  startedAt: number;
+  model: BaselineModel;
+}
+
 interface EngineCache {
   nights: Map<string, NightTracker>;
   models: Map<string, ModelEntry>;
+  sessions: Map<string, SessionEntry>;
 }
 
 declare global {
@@ -82,7 +92,12 @@ declare global {
 }
 
 function cache(): EngineCache {
-  globalThis.__nightWatchEngine ??= { nights: new Map(), models: new Map() };
+  globalThis.__nightWatchEngine ??= {
+    nights: new Map(),
+    models: new Map(),
+    sessions: new Map(),
+  };
+  globalThis.__nightWatchEngine.sessions ??= new Map();
   return globalThis.__nightWatchEngine;
 }
 
@@ -252,6 +267,46 @@ export async function acceptDrift(
 }
 
 // ---------------------------------------------------------------------------
+// Instant mode: background-noise scan per sensor session
+// ---------------------------------------------------------------------------
+
+/**
+ * Median/MAD of the first CALIBRATION_MS of this session, or null while the scan is
+ * still running (or has too few seconds to trust). A new session (the sensor was
+ * restarted) scans again.
+ */
+async function sessionModel(
+  store: NightWatchStore,
+  deviceId: string,
+  startedAt: number,
+  latestMs: number
+): Promise<BaselineModel | null> {
+  const calibrationEnd = startedAt + CALIBRATION_MS;
+  if (latestMs < calibrationEnd) return null;
+  const cached = cache().sessions.get(deviceId);
+  if (cached && cached.startedAt === startedAt) return cached.model;
+  const stats = await store.deviceStats(
+    deviceId,
+    toIso(startedAt),
+    toIso(calibrationEnd)
+  );
+  if ((stats[0]?.n ?? 0) < CALIBRATION_MIN_SECONDS) return null;
+  const model = buildColdModel(stats);
+  cache().sessions.set(deviceId, { startedAt, model });
+  return model;
+}
+
+/** Session start reported by the sensor, else the first second we've seen this run. */
+function sessionStart(
+  deviceId: string,
+  reported: number | undefined,
+  firstMs: number
+): number {
+  if (reported !== undefined) return reported;
+  return cache().sessions.get(deviceId)?.startedAt ?? firstMs;
+}
+
+// ---------------------------------------------------------------------------
 // Ingest
 // ---------------------------------------------------------------------------
 
@@ -295,15 +350,33 @@ export async function ingest(
     return { ok: true, seconds: 0, events: 0, device: known };
   }
 
-  const t = await tracker(store, device.id);
-  trackNights(t, seconds);
-  const nights = nightsOf(t);
-  const entry = await getModel(store, device.id, nights, seconds.length);
-  const model = entry.model;
+  const instant = DETECTION_MODE === 'instant';
+  let entry: ModelEntry | null = null;
+  let model: BaselineModel | null;
+  let calibrationEnd = 0;
+  if (instant) {
+    const startedAt = sessionStart(device.id, device.health?.startedAt, seconds[0].t);
+    calibrationEnd = startedAt + CALIBRATION_MS;
+    model = await sessionModel(
+      store,
+      device.id,
+      startedAt,
+      seconds[seconds.length - 1].t
+    );
+  } else {
+    const t = await tracker(store, device.id);
+    trackNights(t, seconds);
+    entry = await getModel(store, device.id, nightsOf(t), seconds.length);
+    model = entry.model;
+  }
 
   const rows: ScoredRow[] = seconds.map((s) => {
     const how = hourOfWeek(s.t);
-    const { zPassive, zMotion } = scoreReading(model, s, how);
+    // Seconds inside the background scan are the baseline, never events.
+    const { zPassive, zMotion } =
+      instant && s.t < calibrationEnd
+        ? { zPassive: 0, zMotion: 0 }
+        : scoreReading(model, s, how);
     return {
       insert: {
         device_id: device.id,
@@ -340,9 +413,10 @@ export async function ingest(
     rows,
     model,
     simulated,
+    instant,
   });
 
-  if (model && !model.cold && !alerted) await learn(store, entry, rows);
+  if (entry && model && !model.cold && !alerted) await learn(store, entry, rows);
   await escalate(store, now.getTime());
 
   return { ok: true, seconds: rows.length, events: created, device: known };
@@ -384,6 +458,7 @@ interface DetectInput {
   rows: ScoredRow[];
   model: BaselineModel | null;
   simulated: boolean;
+  instant: boolean;
 }
 
 function lowerBound(arr: readonly number[], target: number): number {
@@ -526,6 +601,7 @@ async function detect(
       zMotion: r.zm,
       dead: input.model !== null && !input.model.cold && input.model.dead.has(r.how),
       coldStart: input.model === null || input.model.cold,
+      instant: input.instant,
       rule: pickRule(rules, input.room, r.ms),
       agreeing,
       arrivalWindow: ctx.arrival,

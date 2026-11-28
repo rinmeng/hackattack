@@ -12,7 +12,7 @@ import {
   CardTitle,
   Progress,
 } from '@/components/ui';
-import { COLD_START_NIGHTS } from '@/lib/night-watch/constants';
+import { COLD_START_NIGHTS, DETECTION_MODE } from '@/lib/night-watch/constants';
 import { DAY_LABELS, slotLabel } from '@/lib/night-watch/time';
 import type { NwHeatmapRow } from '@/lib/types';
 
@@ -41,8 +41,9 @@ export function PatternsTab({ heatmap }: { heatmap: NwHeatmapRow[] }) {
         <CardHeader>
           <CardTitle>Learning progress</CardTitle>
           <CardDescription>
-            Per-hour baselines start after {COLD_START_NIGHTS} nights. Until then only
-            device-wide levels and hard rules apply.
+            {DETECTION_MODE === 'instant'
+              ? 'Instant mode is on: alerts use each sensor’s background-noise scan, not these learned patterns. Nights are still recorded so learning can be switched back on later.'
+              : `Per-hour baselines start after ${COLD_START_NIGHTS} nights. Until then only device-wide levels and hard rules apply.`}
           </CardDescription>
         </CardHeader>
         <CardContent className='grid gap-4 sm:grid-cols-2'>

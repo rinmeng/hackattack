@@ -65,6 +65,11 @@ export interface FusionInput {
   dead: boolean;
   /** Device is still learning (fewer than 3 nights). */
   coldStart: boolean;
+  /**
+   * Instant mode: scored against this session's background-noise scan. Any hit is a
+   * "Was this you?" notify; no slots, escalation or arrival context.
+   */
+  instant?: boolean;
   /** A matching hard rule, if any. */
   rule: NwRuleRow | null;
   /** Other devices with a hit within AGREEMENT_WINDOW_MS. */
@@ -107,6 +112,8 @@ export function fuse(input: FusionInput): FusionResult | null {
   const ruleActive =
     input.rule !== null && Math.max(input.zPassive, input.zMotion) >= RULE_Z_THRESHOLD;
   if (!sound && !motion && !ruleActive) return null;
+
+  if (input.instant) return fuseInstant(input, sound, motion, ruleActive);
 
   const reasons: string[] = [];
   let tier: NwTier = 'log';
@@ -166,6 +173,36 @@ export function fuse(input: FusionInput): FusionResult | null {
     escalates: escalates && tier === 'notify',
     reason: reasons.join('; '),
     context,
+    rule: ruleText,
+  };
+}
+
+function fuseInstant(
+  input: FusionInput,
+  sound: boolean,
+  motion: boolean,
+  ruleActive: boolean
+): FusionResult {
+  const reasons: string[] = [];
+  if (sound && motion) reasons.push('sound + motion above the background noise');
+  else if (motion) reasons.push('motion above the background noise');
+  else if (sound) reasons.push('sound above the background noise');
+  if (input.agreeing.length > 0) {
+    reasons.push(`${input.agreeing.length + 1} sensors heard it within 10 s`);
+  }
+  let tier: NwTier = 'notify';
+  let ruleText: string | null = null;
+  if (ruleActive && input.rule) {
+    ruleText = describeRule(input.rule);
+    reasons.push(`hard rule: ${ruleText}`);
+    tier = maxTier(tier, ruleAction(input.rule));
+  }
+  return {
+    rawTier: tier,
+    tier,
+    escalates: false,
+    reason: reasons.join('; '),
+    context: null,
     rule: ruleText,
   };
 }
