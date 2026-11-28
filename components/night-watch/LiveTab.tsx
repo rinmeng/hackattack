@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-import { Activity, Radio, RotateCcw, Waves } from 'lucide-react';
+import { Activity, Radio, RotateCcw, Waves, WifiOff } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 
 import { EmptyState } from '@/components/EmptyState';
@@ -162,9 +162,16 @@ export function LiveTab({ activity }: LiveTabProps) {
                     >
                       <RotateCcw /> Rescan
                     </Button>
-                    <Badge variant={d.online ? 'default' : 'outline'}>
-                      {d.online ? (d.active ? 'Active' : 'Online') : 'Offline'}
-                    </Badge>
+                    {!connected ? (
+                      // This dashboard lost the server, so the device's state is unknown.
+                      <Badge variant='outline'>No signal</Badge>
+                    ) : d.online ? (
+                      <Badge>{d.active ? 'Active' : 'Online'}</Badge>
+                    ) : (
+                      <Badge variant='destructive'>
+                        <WifiOff /> Disconnected
+                      </Badge>
+                    )}
                   </span>
                 </CardTitle>
                 <CardDescription>
@@ -185,9 +192,11 @@ export function LiveTab({ activity }: LiveTabProps) {
                           markers={trace.markers}
                         />
                         <Text variant='caption' size='xs'>
-                          {trace.liveFeed
-                            ? 'Live (10 frames a second)'
-                            : 'Stored 1 s readings (start the sensor again to get the live feed)'}
+                          {!d.online
+                            ? `Disconnected · last data ${fmtAgo(d.device.last_seen_at, serverTime)}`
+                            : trace.liveFeed
+                              ? 'Live (10 frames a second)'
+                              : 'Stored 1 s readings (start the sensor again to get the live feed)'}
                           {trace.sonar ? '' : ' · level shown: no sonar on this device'}
                         </Text>
                       </>
@@ -234,7 +243,7 @@ export function LiveTab({ activity }: LiveTabProps) {
                   label='Health'
                   value={
                     !d.online
-                      ? 'Offline'
+                      ? 'Disconnected'
                       : scanning(d)
                         ? 'Scanning background noise…'
                         : 'Watching (noise scanned)'

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { checkIngestToken } from '@/lib/night-watch/auth';
-import { publishLive, subscribeLive } from '@/lib/night-watch/relay';
+import { markGone, publishLive, subscribeLive } from '@/lib/night-watch/relay';
 import { liveSchema } from '@/lib/night-watch/schema';
 import type { NwLiveMessage } from '@/lib/types';
 
@@ -26,7 +26,12 @@ export async function POST(request: Request) {
   const parsed = liveSchema.safeParse(body);
   if (!parsed.success)
     return NextResponse.json({ error: 'Invalid frames.' }, { status: 400 });
-  publishLive(parsed.data);
+  const { bye, ...message } = parsed.data;
+  if (bye) {
+    markGone(message.deviceId);
+  } else {
+    publishLive(message);
+  }
   return NextResponse.json({ ok: true });
 }
 

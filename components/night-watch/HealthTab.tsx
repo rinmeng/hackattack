@@ -83,8 +83,8 @@ export function HealthTab({
                 <TableRow key={d.device.id}>
                   <TableCell>{d.device.room}</TableCell>
                   <TableCell>
-                    <Badge variant={d.online ? 'default' : 'outline'}>
-                      {d.online ? 'Online' : 'Offline'}
+                    <Badge variant={d.online ? 'default' : 'destructive'}>
+                      {d.online ? 'Online' : 'Disconnected'}
                     </Badge>
                   </TableCell>
                   <TableCell>

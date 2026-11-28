@@ -58,6 +58,8 @@ export const liveSchema = z.object({
       })
     )
     .max(50),
+  /** Sent once when the sensor stops or its page closes. */
+  bye: z.boolean().optional(),
 });
 
 export const ingestSchema = z.object({

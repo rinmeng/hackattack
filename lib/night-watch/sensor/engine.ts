@@ -219,6 +219,7 @@ export class SensorEngine {
 
       await this.requestWakeLock();
       document.addEventListener('visibilitychange', this.onVisibility);
+      window.addEventListener('pagehide', this.onPageHide);
 
       // Give whoever tapped Start time to step back before anything records:
       // both the server's background scan and the sonar baseline.
@@ -683,6 +684,26 @@ export class SensorEngine {
     }
   }
 
+  // Closing or leaving the page: tell the dashboard now. If the page comes back from
+  // the back/forward cache, the next live batch marks it online again.
+  private onPageHide = () => this.sayGoodbye();
+
+  /** Tells the server this sensor is going away, so dashboards show it offline now. */
+  private sayGoodbye() {
+    const config = this.config;
+    if (!config) return;
+    // keepalive lets the request finish while the page unloads.
+    void fetch('/api/night-watch/live', {
+      method: 'POST',
+      keepalive: true,
+      headers: {
+        'content-type': 'application/json',
+        [INGEST_TOKEN_HEADER]: config.token,
+      },
+      body: JSON.stringify({ deviceId: config.id, frames: [], bye: true }),
+    }).catch(() => undefined);
+  }
+
   private onVisibility = () => {
     if (document.visibilityState === 'visible' && !this.stopped && !this.state.wakeLock) {
       void this.requestWakeLock();
@@ -701,6 +722,8 @@ export class SensorEngine {
     this.liveTimer = null;
     this.liveQueue = [];
     document.removeEventListener('visibilitychange', this.onVisibility);
+    window.removeEventListener('pagehide', this.onPageHide);
+    this.sayGoodbye();
     this.stopTone();
     this.stream?.getTracks().forEach((t) => t.stop());
     this.stream = null;

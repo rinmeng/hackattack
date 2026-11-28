@@ -2,7 +2,13 @@ import 'server-only';
 
 import type { NwDeviceLive, NwLivePoint } from '@/lib/types';
 
-import { LIVE_CHART_MS, ONLINE_TIMEOUT_MS, Z_THRESHOLD } from './constants';
+import {
+  LIVE_CHART_MS,
+  LIVE_ONLINE_TIMEOUT_MS,
+  ONLINE_TIMEOUT_MS,
+  Z_THRESHOLD,
+} from './constants';
+import { liveStatus } from './relay';
 import { parseCapabilities, parseHealth } from './schema';
 import type { NightWatchStore } from './store';
 
@@ -27,7 +33,13 @@ export async function loadDevicesLive(store: NightWatchStore): Promise<NwDeviceL
         noise: r.noise,
       }));
       const lastSeen = device.last_seen_at ? Date.parse(device.last_seen_at) : 0;
-      const online = now - lastSeen <= ONLINE_TIMEOUT_MS;
+      // Live frames are the fastest signal; stored readings are the fallback.
+      const { lastLive, gone } = liveStatus(device.id);
+      const online =
+        !gone &&
+        (lastLive !== null
+          ? now - lastLive <= LIVE_ONLINE_TIMEOUT_MS
+          : now - lastSeen <= ONLINE_TIMEOUT_MS);
       const active = online && latest !== null && (latest.z_motion ?? 0) >= Z_THRESHOLD;
       return {
         device,

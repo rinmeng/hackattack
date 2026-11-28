@@ -122,6 +122,12 @@ export const AGREEMENT_WINDOW_MS = 10_000;
 
 /** A device seen within this long is online. */
 export const ONLINE_TIMEOUT_MS = 15_000;
+/**
+ * A device that sends live frames (5 a second) is offline this long after the last
+ * batch, so a dropped phone shows up fast. Devices without a live feed (the
+ * simulator) fall back to ONLINE_TIMEOUT_MS.
+ */
+export const LIVE_ONLINE_TIMEOUT_MS = 3_000;
 /** SSE push interval for device health and events. */
 export const STREAM_TICK_MS = 1_000;
 /** Live tab: seconds of stored readings streamed per device for its one-minute chart. */

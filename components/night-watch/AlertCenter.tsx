@@ -75,6 +75,27 @@ export function AlertCenter() {
   }, []);
 
   const names = useMemo(() => deviceNames(devices), [devices]);
+
+  // Toast when a sensor drops off or comes back. Null until the first list arrives,
+  // so devices already offline on load don't toast.
+  const onlineRef = useRef<Map<string, boolean> | null>(null);
+  useEffect(() => {
+    const previous = onlineRef.current;
+    onlineRef.current = new Map(devices.map((d) => [d.device.id, d.online]));
+    if (!previous) return;
+    for (const d of devices) {
+      const was = previous.get(d.device.id);
+      if (was === undefined || was === d.online) continue;
+      const name = names.get(d.device.id) ?? d.device.name;
+      if (d.online) {
+        toast.success(`${name} reconnected`);
+      } else {
+        toast.warning(`${name} disconnected`, {
+          description: 'It stopped sending. Its graphs are frozen until it comes back.',
+        });
+      }
+    }
+  }, [devices, names, toast]);
   const open = events.filter(
     (e) => isUnanswered(e) && serverTime - Date.parse(e.ts) < ALERT_FRESH_MS
   );
