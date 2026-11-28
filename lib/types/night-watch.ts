@@ -1,0 +1,191 @@
+import type { Tables } from './database';
+
+/** Row types for the Night Watch tables (generated; see lib/types/database.ts). */
+export type NwDeviceRow = Tables<'nw_devices'>;
+export type NwReadingRow = Tables<'nw_readings'>;
+export type NwBaselineRow = Tables<'nw_baselines'>;
+export type NwEventRow = Tables<'nw_events'>;
+export type NwRuleRow = Tables<'nw_rules'>;
+export type NwContextRow = Tables<'nw_context'>;
+export type NwLabelRow = Tables<'nw_labels'>;
+export type NwWalkTestRow = Tables<'nw_walk_tests'>;
+
+export type NwRole = 'entrance' | 'interior';
+export type NwMode = 'sonar' | 'passive';
+export type NwTier = 'log' | 'notify' | 'escalate';
+export type NwEventStatus =
+  'pending' | 'confirmed_me' | 'denied' | 'escalated' | 'auto_logged';
+export type NwFeature = 'rms_peak' | 'band_mid' | 'flux' | 'motion';
+export type NwSensorKind = 'passive' | 'sonar' | 'fused';
+export type NwStorageMode = 'supabase' | 'memory';
+
+/** One 100 ms feature frame computed on the sensor device. Numbers only, never audio. */
+export interface NwFrame {
+  /** Epoch milliseconds when the frame was computed. */
+  t: number;
+  /** Overall level in dBFS. */
+  rms: number;
+  /** Band energies in dB: 50–300 Hz, 300–2,000 Hz, 2,000–8,000 Hz. */
+  low: number;
+  mid: number;
+  high: number;
+  /** Normalized spectral flux (0 = unchanged spectrum). */
+  flux: number;
+  /** Sonar Doppler score: shifted bins beyond the still calibration. 0 when passive. */
+  motion: number;
+}
+
+export type NwCapabilities = {
+  sonar: boolean;
+  toneHz: number | null;
+  snrDb: number | null;
+  sampleRate: number;
+  /** Why sonar is off, when it is. */
+  reason: string | null;
+  /** True when the browser honoured echoCancellation/noiseSuppression/AGC = false. */
+  processingOff: boolean;
+};
+
+export type NwHealth = {
+  framesSent: number;
+  droppedBatches: number;
+  droppedFrames: number;
+  /** Epoch ms when the sensor started. */
+  startedAt: number;
+  wakeLock: boolean;
+};
+
+export interface NwDeviceInfo {
+  id: string;
+  name: string;
+  room: string;
+  role: NwRole;
+  capabilities?: NwCapabilities;
+  health?: NwHealth;
+}
+
+/** Body of POST /api/night-watch/ingest. */
+export interface NwIngestPayload {
+  device: NwDeviceInfo;
+  mode: NwMode;
+  simulated?: boolean;
+  frames: NwFrame[];
+}
+
+export interface NwIngestResult {
+  ok: true;
+  seconds: number;
+  events: number;
+}
+
+/** Median/MAD for one feature, optionally for one hour-of-week slot. */
+export interface NwStat {
+  median: number;
+  mad: number;
+  n: number;
+}
+
+export interface NwSlotStat extends NwStat {
+  feature: NwFeature;
+  hour_of_week: number;
+}
+
+export interface NwDeviceStat extends NwStat {
+  feature: NwFeature;
+}
+
+export interface NwDeviceNights {
+  device_id: string;
+  nights: number;
+}
+
+export interface NwMinuteScore {
+  device_id: string;
+  /** Epoch ms of the minute start. */
+  minute: number;
+  z_passive: number;
+  z_motion: number;
+  rms_peak: number;
+  motion: number;
+}
+
+export interface NwHit {
+  device_id: string;
+  ts: string;
+}
+
+/** A device as the dashboard shows it. */
+export interface NwDeviceLive {
+  device: NwDeviceRow;
+  role: NwRole;
+  capabilities: NwCapabilities | null;
+  health: NwHealth | null;
+  latest: NwReadingRow | null;
+  online: boolean;
+  active: boolean;
+  nights: number;
+}
+
+/** One Server-Sent Events message from /api/night-watch/stream. */
+export interface NwStreamMessage {
+  serverTime: number;
+  storage: NwStorageMode;
+  devices: NwDeviceLive[];
+  events: NwEventRow[];
+}
+
+export interface NwDriftItem {
+  device_id: string;
+  hour_of_week: number;
+  feature: NwFeature;
+  baselineMedian: number;
+  recentMedian: number;
+  recentMad: number;
+  n: number;
+}
+
+export interface NwRocPoint {
+  threshold: number;
+  tpr: number;
+  fpr: number;
+}
+
+export interface NwConfusion {
+  tp: number;
+  fp: number;
+  fn: number;
+  tn: number;
+  precision: number;
+  recall: number;
+}
+
+export interface NwFusionRow {
+  sensor: string;
+  precision: number;
+  recall: number;
+  f1: number;
+}
+
+export interface NwPoisoningResult {
+  /** Per-second night-4 scores at 03:00–03:30 for both baselines. */
+  series: { second: number; naive: number; safe: number }[];
+  naiveDetected: boolean;
+  safeDetected: boolean;
+  naiveMaxZ: number;
+  safeMaxZ: number;
+  threshold: number;
+}
+
+export interface NwWeeklyAlerts {
+  week: string;
+  raw: number;
+  afterContext: number;
+  afterConfirmations: number;
+}
+
+export interface NwWalkSeries {
+  distance: number;
+  passive: number | null;
+  sonar: number | null;
+  fused: number | null;
+}
