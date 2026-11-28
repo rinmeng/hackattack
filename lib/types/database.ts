@@ -9,13 +9,355 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
-      [_ in never]: never;
+      nw_baselines: {
+        Row: {
+          device_id: string;
+          feature: string;
+          hour_of_week: number;
+          mad: number;
+          median: number;
+          n: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          device_id: string;
+          feature: string;
+          hour_of_week: number;
+          mad: number;
+          median: number;
+          n?: number;
+          updated_at?: string;
+        };
+        Update: {
+          device_id?: string;
+          feature?: string;
+          hour_of_week?: number;
+          mad?: number;
+          median?: number;
+          n?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'nw_baselines_device_id_fkey';
+            columns: ['device_id'];
+            isOneToOne: false;
+            referencedRelation: 'nw_devices';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      nw_context: {
+        Row: {
+          created_at: string;
+          ends_at: string;
+          id: string;
+          kind: string;
+          simulated: boolean;
+          starts_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          ends_at: string;
+          id?: string;
+          kind: string;
+          simulated?: boolean;
+          starts_at: string;
+        };
+        Update: {
+          created_at?: string;
+          ends_at?: string;
+          id?: string;
+          kind?: string;
+          simulated?: boolean;
+          starts_at?: string;
+        };
+        Relationships: [];
+      };
+      nw_devices: {
+        Row: {
+          capabilities: NonNullable<Json>;
+          created_at: string;
+          health: NonNullable<Json>;
+          id: string;
+          last_seen_at: string | null;
+          name: string;
+          role: string;
+          room: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          capabilities?: NonNullable<Json>;
+          created_at?: string;
+          health?: NonNullable<Json>;
+          id: string;
+          last_seen_at?: string | null;
+          name: string;
+          role: string;
+          room: string;
+        };
+        Update: {
+          capabilities?: NonNullable<Json>;
+          created_at?: string;
+          health?: NonNullable<Json>;
+          id?: string;
+          last_seen_at?: string | null;
+          name?: string;
+          role?: string;
+          room?: string;
+        };
+        Relationships: [];
+      };
+      nw_events: {
+        Row: {
+          context: string | null;
+          created_at: string;
+          device_id: string;
+          escalates: boolean;
+          id: string;
+          last_ts: string;
+          raw_tier: string;
+          reason: string;
+          resolved_at: string | null;
+          rule: string | null;
+          sensors_agreed: string[];
+          simulated: boolean;
+          status: string;
+          tier: string;
+          ts: string;
+          z_motion: number | null;
+          z_passive: number | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          context?: string | null;
+          created_at?: string;
+          device_id: string;
+          escalates?: boolean;
+          id?: string;
+          last_ts: string;
+          raw_tier: string;
+          reason?: string;
+          resolved_at?: string | null;
+          rule?: string | null;
+          sensors_agreed?: string[];
+          simulated?: boolean;
+          status?: string;
+          tier: string;
+          ts: string;
+          z_motion?: number | null;
+          z_passive?: number | null;
+        };
+        Update: {
+          context?: string | null;
+          created_at?: string;
+          device_id?: string;
+          escalates?: boolean;
+          id?: string;
+          last_ts?: string;
+          raw_tier?: string;
+          reason?: string;
+          resolved_at?: string | null;
+          rule?: string | null;
+          sensors_agreed?: string[];
+          simulated?: boolean;
+          status?: string;
+          tier?: string;
+          ts?: string;
+          z_motion?: number | null;
+          z_passive?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'nw_events_device_id_fkey';
+            columns: ['device_id'];
+            isOneToOne: false;
+            referencedRelation: 'nw_devices';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      nw_labels: {
+        Row: {
+          created_at: string;
+          ends_at: string;
+          id: string;
+          note: string | null;
+          room: string;
+          simulated: boolean;
+          starts_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          ends_at: string;
+          id?: string;
+          note?: string | null;
+          room: string;
+          simulated?: boolean;
+          starts_at: string;
+        };
+        Update: {
+          created_at?: string;
+          ends_at?: string;
+          id?: string;
+          note?: string | null;
+          room?: string;
+          simulated?: boolean;
+          starts_at?: string;
+        };
+        Relationships: [];
+      };
+      nw_readings: {
+        Row: {
+          band_high: number;
+          band_low: number;
+          band_mid: number;
+          device_id: string;
+          flux: number;
+          mode: string;
+          motion: number;
+          rms_mean: number;
+          rms_peak: number;
+          simulated: boolean;
+          ts: string;
+          z_motion: number | null;
+          z_passive: number | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          band_high: number;
+          band_low: number;
+          band_mid: number;
+          device_id: string;
+          flux: number;
+          mode: string;
+          motion?: number;
+          rms_mean: number;
+          rms_peak: number;
+          simulated?: boolean;
+          ts: string;
+          z_motion?: number | null;
+          z_passive?: number | null;
+        };
+        Update: {
+          band_high?: number;
+          band_low?: number;
+          band_mid?: number;
+          device_id?: string;
+          flux?: number;
+          mode?: string;
+          motion?: number;
+          rms_mean?: number;
+          rms_peak?: number;
+          simulated?: boolean;
+          ts?: string;
+          z_motion?: number | null;
+          z_passive?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'nw_readings_device_id_fkey';
+            columns: ['device_id'];
+            isOneToOne: false;
+            referencedRelation: 'nw_devices';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      nw_rules: {
+        Row: {
+          action: string;
+          created_at: string;
+          days: number[];
+          enabled: boolean;
+          end_minute: number;
+          id: string;
+          room: string;
+          start_minute: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          action: string;
+          created_at?: string;
+          days?: number[];
+          enabled?: boolean;
+          end_minute: number;
+          id?: string;
+          room: string;
+          start_minute: number;
+        };
+        Update: {
+          action?: string;
+          created_at?: string;
+          days?: number[];
+          enabled?: boolean;
+          end_minute?: number;
+          id?: string;
+          room?: string;
+          start_minute?: number;
+        };
+        Relationships: [];
+      };
+      nw_walk_tests: {
+        Row: {
+          detected: boolean;
+          device_id: string;
+          distance_m: number;
+          id: string;
+          sensor: string;
+          ts: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          detected: boolean;
+          device_id: string;
+          distance_m: number;
+          id?: string;
+          sensor: string;
+          ts?: string;
+        };
+        Update: {
+          detected?: boolean;
+          device_id?: string;
+          distance_m?: number;
+          id?: string;
+          sensor?: string;
+          ts?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'nw_walk_tests_device_id_fkey';
+            columns: ['device_id'];
+            isOneToOne: false;
+            referencedRelation: 'nw_devices';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      nw_device_nights: { Args: { p_min_seconds: number; p_tz: string }; Returns: Json };
+      nw_device_stats: {
+        Args: { p_device_id: string; p_from: string; p_to: string };
+        Returns: Json;
+      };
+      nw_minute_scores: { Args: { p_from: string; p_to: string }; Returns: Json };
+      nw_slot_stats: {
+        Args: {
+          p_device_id: string;
+          p_exclude_events: boolean;
+          p_from: string;
+          p_to: string;
+          p_tz: string;
+        };
+        Returns: Json;
+      };
     };
     Enums: {
       [_ in never]: never;
