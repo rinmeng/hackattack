@@ -26,6 +26,8 @@ export interface NwFrame {
   motion: number;
   /** Signed Doppler velocity in m/s, positive = toward the sensor. 0 when passive. */
   velocity?: number;
+  /** Sonar checks dropped as broadband noise (clap, talk) during this frame. */
+  noise?: number;
 }
 
 export type NwCapabilities = {
@@ -104,8 +106,10 @@ export interface NwLivePoint {
   rms: number;
   motion: number;
   velocity: number;
-  /** max(z sound, z motion) at ingest. */
+  /** Sonar motion z at ingest (the alert score). */
   z: number;
+  /** Sonar checks dropped as noise that second. */
+  noise: number;
 }
 
 /** One 100 ms frame relayed live to the dashboard (not stored). */
@@ -114,6 +118,8 @@ export interface NwLiveFrame {
   rms: number;
   motion: number;
   velocity: number;
+  /** Sonar checks dropped as noise in this frame (absent from older sensors). */
+  noise?: number;
 }
 
 /** A batch of live frames from one device, as sent over /api/night-watch/live. */

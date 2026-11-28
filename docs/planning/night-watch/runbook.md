@@ -5,10 +5,18 @@ How to run, demo and tune the barebones Night Watch on `feature/night-watch-inst
 ## How it works
 
 1. A sensor (old laptop or phone) opens `/night-watch/sensor` and starts. For the first 30 s (`CALIBRATION_MS`) it scans the room's background noise, so keep the room quiet.
-2. From then on, any second of ultrasonic sonar motion clearly above that scan (z ≥ `Z_THRESHOLD`, about 0.33 m/s of movement) creates a **"Was this you?"** event. Sound is scored and shown but never triggers an event, and a passive-only sensor never alerts. Bursts that swamp the tone (claps, knocks, touching the phone) count as no motion. Activity within 2 minutes extends the same event.
-3. The dashboard shows a toast with **Yes, me / Not me**, a browser notification and a beep. Answers are kept as an audit log on the **Anomalies** tab.
-4. Sensors also send their 100 ms frames to a live relay (never stored), so the **Live** tab's velocity trace updates as it happens.
-5. To scan again (after moving a sensor or switching on a fan), press **Rescan** on the device's card on the dashboard, or **Rescan all**. The next 30 s that sensor sends become its new background, and the sensor page shows the countdown. Events from before a rescan are never extended by activity after it. Restarting the sensor also rescans.
+2. The sensor also measures the sonar's still baseline on the device (3 s after the sweep). It then checks each frame 50 times a second, like `feature/afterlife-sonar`:
+   - **Noise check:** energy in the 16–16.8 kHz guard band below the tone. Claps, talk and keys raise it, and those frames (plus 250 ms after) are dropped and shown as **noise, ignored**.
+   - **Echo energy:** the energy beside the tone must be well above the still level (z ≥ 3).
+   - **One direction:** the echo's energy centroid must be shifted at least 2 bins one way, so spreading on both sides (a clap) cancels.
+   - **Sustained:** the same direction for 8 checks in a row (about 160 ms).
+
+   Velocity comes from the echo's energy centroid, so even a weak echo far below the tone shows on the m/s trace. After 3 s with nothing moving, the baseline slowly follows the room (a fan, a moved chair).
+
+3. Each 100 ms frame sends how many checks passed (`motion`, 0–5) and how many were noise (`noise`). After the server's 30 s quiet scan, about 3 passing checks in a frame (≈220 ms of real movement) creates a **"Was this you?"** event. Sound is scored and shown but never triggers, and a passive-only sensor never alerts. Activity within 2 minutes extends the same event.
+4. The dashboard shows a toast with **Yes, me / Not me**, a browser notification and a beep. Answers are kept as an audit log on the **Anomalies** tab.
+5. Sensors also send their 100 ms frames to a live relay (never stored), so the **Live** tab's velocity trace updates as it happens.
+6. To scan again (after moving a sensor or switching on a fan), press **Rescan** on the device's card on the dashboard, or **Rescan all**. The next 30 s that sensor sends become its new background, and the sensor page shows the countdown. The phone re-measures its sonar baseline at the same time. Events from before a rescan are never extended by activity after it. Restarting the sensor also rescans.
 
 There's no learning, no arrival or home logic and no escalation. The old learned-mode tables still exist in the database, unused.
 
@@ -83,15 +91,16 @@ The simulator adds four devices: daytime activity, quiet nights, HVAC cycles, la
 
 All knobs live in `lib/night-watch/constants.ts`.
 
-| Symptom                               | Knob                                                                                       |
-| ------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Too many events in a quiet room       | Raise `MAD_FLOOR.motion` (0.5 ≈ 0.33 m/s; 1 ≈ 0.66 m/s) or `Z_THRESHOLD` (4)               |
-| Misses slow or distant movement       | Lower `MAD_FLOOR.motion` a little (0.35–0.4)                                               |
-| Fan or curtain movement triggers      | Rescan with it running so the scan includes it                                             |
-| One long activity creates many events | Raise `EVENT_MERGE_MS` (2 min)                                                             |
-| Scan too short or noisy               | Raise `CALIBRATION_MS` (30 s)                                                              |
-| Velocity trace too flat or clipped    | `TRACE_RANGE_MPS` (±1.5 m/s)                                                               |
-| Sonar never qualifies                 | Lower `SONAR_MIN_SNR_DB` carefully, raise `SONAR_TONE_GAIN`, aim the speaker into the room |
+| Symptom                               | Knob                                                                                                   |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Too many events in a quiet room       | Raise `PROXIMITY_Z` or `SUSTAIN_FRAMES` in `lib/night-watch/sensor/detector.ts`, or `MAD_FLOOR.motion` |
+| Misses slow or distant movement       | Lower `PROXIMITY_Z` (3) or `MIN_SHIFT_BINS` (2) in the detector                                        |
+| Claps or talk still trigger           | Lower `GUARD_NOISE_Z` (4) or raise `NOISE_HOLD_MS` (250 ms) in the detector                            |
+| Fan or curtain movement triggers      | Rescan with it running so the scan includes it                                                         |
+| One long activity creates many events | Raise `EVENT_MERGE_MS` (2 min)                                                                         |
+| Scan too short or noisy               | Raise `CALIBRATION_MS` (30 s)                                                                          |
+| Velocity trace too flat or clipped    | `TRACE_RANGE_MPS` (±1.5 m/s)                                                                           |
+| Sonar never qualifies                 | Lower `SONAR_MIN_SNR_DB` carefully, raise `SONAR_TONE_GAIN`, aim the speaker into the room             |
 
 ## Notes
 

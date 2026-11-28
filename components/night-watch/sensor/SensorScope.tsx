@@ -11,7 +11,6 @@ import {
   CardTitle,
 } from '@/components/ui';
 import { VelocityTrace } from '@/components/night-watch/VelocityTrace';
-import { dopplerSpeed } from '@/lib/night-watch/sensor/sonar';
 import type { NwFrame, NwLiveFrame, NwMode, NwSonarScope } from '@/lib/types';
 
 interface SensorScopeProps {
@@ -149,15 +148,13 @@ export function SensorScope({
   if (!frame) return null;
 
   const sonar = mode === 'sonar' && scope !== null;
-  const shift = scope
-    ? Math.max(scope.left - scope.calLeft, scope.right - scope.calRight, 0) *
-      scope.hzPerBin
-    : 0;
-  const speed = scope ? dopplerSpeed(shift, scope.toneHz) : 0;
+  // From the on-device detector: echo-energy velocity, gated against noise.
+  const speed = Math.abs(frame.velocity ?? 0);
+  const noisy = (frame.noise ?? 0) > 0;
   const direction =
-    !scope || shift === 0
+    noisy || speed < 0.05
       ? 'still'
-      : scope.right - scope.calRight >= scope.left - scope.calLeft
+      : (frame.velocity ?? 0) > 0
         ? 'toward the device'
         : 'away from the device';
 
@@ -182,9 +179,11 @@ export function SensorScope({
               aria-label='Sonar spectrum around the tone'
             />
             <Text variant='label' size='sm'>
-              {direction === 'still'
-                ? 'Still'
-                : `Moving ${direction}, about ${speed.toFixed(2)} m/s (${Math.round(shift)} Hz shift)`}
+              {noisy
+                ? 'Noise, ignored (clap, talk or a knock)'
+                : direction === 'still'
+                  ? 'Still'
+                  : `${frame.motion > 0 ? 'Moving' : 'Echo'} ${direction}, about ${speed.toFixed(2)} m/s`}
             </Text>
           </>
         )}
@@ -195,6 +194,7 @@ export function SensorScope({
             t: f.t,
             v: sonar ? f.velocity : f.rms,
             moving: f.motion > 0,
+            noise: (f.noise ?? 0) > 0,
           }))}
           markers={alertTimes.map((t) => ({ t, label: 'ALERT' }))}
         />

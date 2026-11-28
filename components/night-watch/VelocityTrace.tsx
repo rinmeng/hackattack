@@ -11,6 +11,8 @@ export interface TracePoint {
   v: number;
   /** Draws the "moving" strip along the top for this point. */
   moving: boolean;
+  /** Sonar frames here were dropped as broadband noise (clap, talk): grey strip. */
+  noise?: boolean;
 }
 
 export interface TraceMarker {
@@ -211,7 +213,20 @@ function draw(
     const x0 = x(visible[i - 1].t);
     ctx.fillRect(x0, PAD.top, Math.max(1, x(visible[i].t) - x0), STRIP_PX);
   }
+  // "Noise, ignored" strip just under it.
+  ctx.fillStyle = c.muted;
+  for (let i = 1; i < visible.length; i++) {
+    if (!visible[i].noise) continue;
+    const x0 = x(visible[i - 1].t);
+    ctx.fillRect(x0, PAD.top + STRIP_PX + 1, Math.max(1, x(visible[i].t) - x0), STRIP_PX);
+  }
   ctx.globalAlpha = 1;
+  if (visible.some((p) => p.noise)) {
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = c.muted;
+    ctx.fillText('▌noise, ignored', width - PAD.right - 120, 14);
+  }
 
   // Alerts: shade the active span, line at the start, label.
   for (const m of props.markers) {

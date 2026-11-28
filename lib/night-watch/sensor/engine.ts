@@ -136,7 +136,7 @@ export class SensorEngine {
   private detector: SonarDetector | null = null;
   private sonarTimer: ReturnType<typeof setInterval> | null = null;
   /** Gated sonar results since the last 100 ms frame. */
-  private acc = { moving: 0, velocity: 0 };
+  private acc = { moving: 0, noise: 0, velocity: 0 };
   private frames: NwFrame[] = [];
   private liveQueue: NwLiveFrame[] = [];
   private liveTimer: ReturnType<typeof setInterval> | null = null;
@@ -384,7 +384,7 @@ export class SensorEngine {
     };
     this.detector = new SonarDetector(best.hz, ctx.sampleRate / SONAR_FFT_SIZE);
     this.detector.calibrate(samples, Date.now());
-    this.acc = { moving: 0, velocity: 0 };
+    this.acc = { moving: 0, noise: 0, velocity: 0 };
     if (this.sonarTimer) clearInterval(this.sonarTimer);
     this.sonarTimer = setInterval(() => this.sonarTick(), SONAR_TICK_MS);
     this.calibrating = false;
@@ -416,6 +416,7 @@ export class SensorEngine {
       Date.now()
     );
     if (r.moving) this.acc.moving++;
+    if (r.noise) this.acc.noise++;
     if (Math.abs(r.velocity) > Math.abs(this.acc.velocity))
       this.acc.velocity = r.velocity;
   }
@@ -434,6 +435,7 @@ export class SensorEngine {
 
     let motion = 0;
     let velocity = 0;
+    let noise = 0;
     let scope: NwSonarScope | null = null;
     if (this.toneHz !== null && !this.calibrating && this.state.mode === 'sonar') {
       const buf = this.readSonar();
@@ -444,7 +446,8 @@ export class SensorEngine {
         // (noise frames never count); velocity = its strongest echo-energy reading.
         motion = this.acc.moving;
         velocity = this.acc.velocity;
-        this.acc = { moving: 0, velocity: 0 };
+        noise = this.acc.noise;
+        this.acc = { moving: 0, noise: 0, velocity: 0 };
         const { db, center } = spectrumAround(buf, toneBin, SONAR_SCOPE_BINS);
         scope = {
           db,
@@ -468,6 +471,7 @@ export class SensorEngine {
       flux: round(features.flux, 4),
       motion: round(motion, 1),
       velocity: round(velocity, 3),
+      noise,
     };
     this.frames.push(frame);
     this.liveQueue.push({
@@ -475,6 +479,7 @@ export class SensorEngine {
       rms: frame.rms,
       motion: frame.motion,
       velocity: frame.velocity ?? 0,
+      noise,
     });
     if (this.liveQueue.length > 50) this.liveQueue.splice(0, this.liveQueue.length - 50);
 
@@ -496,6 +501,7 @@ export class SensorEngine {
       rms: frame.rms,
       motion: frame.motion,
       velocity: frame.velocity ?? 0,
+      noise,
     };
     const history = [...this.state.history, live].filter(
       (f) => frame.t - f.t <= TRACE_WINDOW_MS
@@ -560,6 +566,11 @@ export class SensorEngine {
       const created = Number(field('events') ?? 0);
       const scanUntil = field('scanUntil');
       if (typeof scanUntil === 'number' && scanUntil !== this.state.scanUntil) {
+        // A later scan than the one we had is a rescan: re-measure the still sonar
+        // baseline too, while the room is meant to be quiet.
+        if (this.state.scanUntil !== null && scanUntil > this.state.scanUntil) {
+          this.detector?.recalibrate(Date.now(), SONAR_CALIBRATION_MS);
+        }
         this.emit({ scanUntil });
       }
       if (created > 0) {

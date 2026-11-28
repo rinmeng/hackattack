@@ -179,6 +179,7 @@ export async function ingest(
         flux: round(s.flux, 5),
         motion: round(s.motion, 3),
         velocity: round(s.velocity, 3),
+        noise: s.noise,
         mode: payload.mode,
         simulated,
         z_passive: round(zPassive, 3),

@@ -78,6 +78,7 @@ export function LiveTab({ activity }: LiveTabProps) {
             rms: p.rms,
             motion: p.motion,
             velocity: p.velocity,
+            noise: p.noise,
           }));
     const now = source.length > 0 ? source[source.length - 1].t : serverTime;
     return {
@@ -88,6 +89,7 @@ export function LiveTab({ activity }: LiveTabProps) {
         t: f.t,
         v: sonar ? f.velocity : f.rms,
         moving: f.motion > 0,
+        noise: (f.noise ?? 0) > 0,
       })),
       markers: events
         .filter((e) => e.device_id === d.device.id && e.tier !== 'log')
@@ -205,6 +207,7 @@ export function LiveTab({ activity }: LiveTabProps) {
                       t: p.t,
                       v: p.rms,
                       moving: p.z >= Z_THRESHOLD,
+                      noise: p.noise > 0,
                     }))}
                     markers={traceFor(d).markers}
                   />

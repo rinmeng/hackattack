@@ -16,6 +16,8 @@ export interface SecondAggregate {
   motion: number;
   /** The second's velocity with the largest magnitude (sign kept). */
   velocity: number;
+  /** Sonar checks dropped as noise during the second. */
+  noise: number;
 }
 
 /** Mean and peak RMS, mean bands, max flux, max motion per whole second. */
@@ -38,6 +40,7 @@ export function aggregateFrames(frames: readonly NwFrame[]): SecondAggregate[] {
       band_high: mean(list.map((f) => f.high)),
       flux: Math.max(...list.map((f) => f.flux)),
       motion: Math.max(...list.map((f) => f.motion)),
+      noise: list.reduce((n, f) => n + (f.noise ?? 0), 0),
       velocity: list.reduce(
         (best, f) =>
           Math.abs(f.velocity ?? 0) > Math.abs(best) ? (f.velocity ?? 0) : best,

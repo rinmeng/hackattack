@@ -81,11 +81,15 @@ export class SonarDetector {
   private run = 0;
   private noiseUntil = -Infinity;
   private lastActive = 0;
+  private capture: { until: number; samples: SonarSample[] } | null = null;
 
-  constructor(
-    private readonly toneHz: number,
-    private readonly hzPerBin: number
-  ) {}
+  private readonly toneHz: number;
+  private readonly hzPerBin: number;
+
+  constructor(toneHz: number, hzPerBin: number) {
+    this.toneHz = toneHz;
+    this.hzPerBin = hzPerBin;
+  }
 
   /** Builds the still baseline from samples taken while the room is still. */
   calibrate(samples: SonarSample[], now: number): void {
@@ -119,7 +123,24 @@ export class SonarDetector {
     return { left, right, shift: total > 0 ? moment / total : 0 };
   }
 
+  /** Re-measures the still baseline over the next `ms` (a rescan from the dashboard). */
+  recalibrate(now: number, ms: number): void {
+    this.capture = { until: now + ms, samples: [] };
+  }
+
+  get calibrating(): boolean {
+    return this.capture !== null;
+  }
+
   process(s: SonarSample, now: number): SonarResult {
+    if (this.capture) {
+      this.capture.samples.push(s);
+      if (now >= this.capture.until) {
+        this.calibrate(this.capture.samples, now);
+        this.capture = null;
+      }
+      return { noise: false, moving: false, velocity: 0, z: 0 };
+    }
     if (z(s.guard, this.guard, 1e-7) > GUARD_NOISE_Z)
       this.noiseUntil = now + NOISE_HOLD_MS;
     if (now < this.noiseUntil) {

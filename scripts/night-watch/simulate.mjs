@@ -206,7 +206,10 @@ function frame(device, t) {
   let mid = device.floor - 10 + gauss() * 0.8;
   let high = device.floor - 18 + gauss() * 0.8;
   let flux = 0.02 + Math.abs(gauss()) * 0.005;
-  let motion = device.sonar ? Math.max(0, Math.round(Math.abs(gauss()) * 0.4)) : 0;
+  // motion = sustained on-device sonar checks in the frame (0–5); still rooms read 0.
+  let motion = 0;
+  // Now and then a clap or voice the guard band drops.
+  const noise = device.sonar && rand() < 0.01 ? 1 + Math.floor(rand() * 5) : 0;
   let velocity = 0;
 
   if (hvac) {
@@ -225,7 +228,7 @@ function frame(device, t) {
     high = Math.max(high, -60 + 12 * a + gauss() * 3);
     flux = 0.15 + 0.35 * a + Math.abs(gauss()) * 0.05;
     if (device.sonar) {
-      motion = Math.round(4 + 16 * a + Math.abs(gauss()) * 3);
+      motion = Math.min(5, Math.round(2 + 3 * a + Math.abs(gauss())));
       // Walking toward or away: signed Doppler speed in m/s.
       velocity = (rand() < 0.5 ? -1 : 1) * (0.3 + 0.9 * a);
     }
@@ -241,6 +244,7 @@ function frame(device, t) {
     flux: r(flux, 4),
     motion,
     velocity: r(velocity, 3),
+    noise,
   };
 }
 

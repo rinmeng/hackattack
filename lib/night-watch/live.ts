@@ -24,6 +24,7 @@ export async function loadDevicesLive(store: NightWatchStore): Promise<NwDeviceL
         motion: r.motion,
         velocity: r.velocity,
         z: r.z_motion ?? 0,
+        noise: r.noise,
       }));
       const lastSeen = device.last_seen_at ? Date.parse(device.last_seen_at) : 0;
       const online = now - lastSeen <= ONLINE_TIMEOUT_MS;

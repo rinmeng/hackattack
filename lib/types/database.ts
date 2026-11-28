@@ -222,6 +222,7 @@ export type Database = {
           flux: number;
           mode: string;
           motion: number;
+          noise: number;
           rms_mean: number;
           rms_peak: number;
           simulated: boolean;
@@ -239,6 +240,7 @@ export type Database = {
           flux: number;
           mode: string;
           motion?: number;
+          noise?: number;
           rms_mean: number;
           rms_peak: number;
           simulated?: boolean;
@@ -255,6 +257,7 @@ export type Database = {
           flux?: number;
           mode?: string;
           motion?: number;
+          noise?: number;
           rms_mean?: number;
           rms_peak?: number;
           simulated?: boolean;

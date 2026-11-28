@@ -41,13 +41,22 @@ export const frameSchema = z.object({
   flux: finite.min(0),
   motion: finite.min(0),
   velocity: finite.optional(),
+  noise: z.number().int().min(0).max(100).optional(),
 });
 
 /** Body of POST /api/night-watch/live: frames relayed to dashboards, never stored. */
 export const liveSchema = z.object({
   deviceId: z.string().min(4).max(64),
   frames: z
-    .array(z.object({ t: finite, rms: finite, motion: finite.min(0), velocity: finite }))
+    .array(
+      z.object({
+        t: finite,
+        rms: finite,
+        motion: finite.min(0),
+        velocity: finite,
+        noise: z.number().int().min(0).max(100).optional(),
+      })
+    )
     .max(50),
 });
 
