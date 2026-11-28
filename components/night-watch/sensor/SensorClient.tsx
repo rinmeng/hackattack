@@ -27,6 +27,7 @@ import {
   Switch,
 } from '@/components/ui';
 import { useToast } from '@/hooks/use-toast';
+import { DURATIONS } from '@/lib/durations';
 import { CALIBRATION_MS, SONAR_MIN_SNR_DB } from '@/lib/night-watch/constants';
 import {
   INITIAL_SENSOR_STATE,
@@ -100,8 +101,15 @@ const STATUS_LABEL: Record<SensorState['status'], string> = {
   error: 'Error',
 };
 
+const COUNTDOWN_TOAST_ID = 'night-watch-start-countdown';
+
 export function SensorClient() {
   const { toast } = useToast();
+  // For the unmount cleanup: `toast` is a new object every render.
+  const toastRef = useRef(toast);
+  useEffect(() => {
+    toastRef.current = toast;
+  }, [toast]);
   const [config, setConfig] = useState<SavedConfig | null>(null);
   const [state, setState] = useState<SensorState>(INITIAL_SENSOR_STATE);
   const engineRef = useRef<SensorEngine | null>(null);
@@ -114,8 +122,32 @@ export function SensorClient() {
     setConfig(loaded);
   }, []);
 
+  // Mirror the start countdown in a toast, so it shows wherever the page is scrolled.
+  const prevCountdownRef = useRef<number | null>(null);
+  useEffect(() => {
+    const prev = prevCountdownRef.current;
+    prevCountdownRef.current = state.countdown;
+    if (state.countdown !== null) {
+      toast.info(`Recording starts in ${state.countdown}…`, {
+        id: COUNTDOWN_TOAST_ID,
+        description: 'Step back from the device and keep still.',
+        duration: Infinity,
+      });
+    } else if (prev !== null) {
+      if (state.status === 'stopped' || state.status === 'error') {
+        toast.dismiss(COUNTDOWN_TOAST_ID);
+        return;
+      }
+      toast.success('Recording', { id: COUNTDOWN_TOAST_ID, description: undefined });
+      // The toast was created with duration Infinity, so close it by hand. No
+      // cleanup: `toast` is a new object each render, which would cancel this.
+      setTimeout(() => toast.dismiss(COUNTDOWN_TOAST_ID), DURATIONS.TOAST_CHECK);
+    }
+  }, [state.countdown, state.status, toast]);
+
   useEffect(() => {
     return () => {
+      toastRef.current.dismiss(COUNTDOWN_TOAST_ID);
       engineRef.current?.stop();
       engineRef.current = null;
     };
@@ -318,7 +350,7 @@ export function SensorClient() {
             Status
             <Badge variant={state.status === 'running' ? 'default' : 'outline'}>
               {state.countdown !== null
-                ? `Baseline starts in ${state.countdown}…`
+                ? `Recording starts in ${state.countdown}…`
                 : STATUS_LABEL[state.status]}
             </Badge>
           </CardTitle>
@@ -328,7 +360,7 @@ export function SensorClient() {
                 {state.countdown}
               </Text>
               <Text variant='muted' size='sm'>
-                Step back and keep still: the sonar baseline records for 3 s after this.
+                Step back and keep still: recording starts after this.
               </Text>
             </div>
           )}

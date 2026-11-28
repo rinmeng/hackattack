@@ -220,7 +220,15 @@ export class SensorEngine {
       await this.requestWakeLock();
       document.addEventListener('visibilitychange', this.onVisibility);
 
-      // Frames start right away; sonar joins after the sweep and calibration.
+      // Give whoever tapped Start time to step back before anything records:
+      // both the server's background scan and the sonar baseline.
+      await this.countdown();
+      if (this.stopped) return;
+      // The session (and the server's scan) starts now, not at the tap.
+      this.startedAt = Date.now();
+      this.emit({ startedAt: this.startedAt });
+
+      // Frames start now; sonar joins after the sweep and calibration.
       this.frameTimer = setInterval(() => this.tick(), FRAME_INTERVAL_MS);
       this.postTimer = setInterval(() => void this.flush(), POST_INTERVAL_MS);
       this.liveTimer = setInterval(() => void this.pushLive(), LIVE_POST_INTERVAL_MS);
@@ -236,10 +244,19 @@ export class SensorEngine {
     }
   }
 
+  /** Counts SONAR_COUNTDOWN_S seconds down in state.countdown, then clears it. */
+  private async countdown(): Promise<void> {
+    for (let n = SONAR_COUNTDOWN_S; n > 0 && !this.stopped; n--) {
+      this.emit({ countdown: n });
+      await sleep(1000);
+    }
+    if (!this.stopped) this.emit({ countdown: null });
+  }
+
   stop(): void {
     this.stopped = true;
     this.teardown();
-    this.emit({ status: 'stopped', wakeLock: false });
+    this.emit({ status: 'stopped', wakeLock: false, countdown: null });
   }
 
   async setPassiveOnly(passiveOnly: boolean): Promise<void> {
@@ -255,6 +272,8 @@ export class SensorEngine {
           : null,
       });
     } else {
+      await this.countdown();
+      if (this.stopped) return;
       await this.enableSonar();
       if (!this.stopped) this.emit({ status: 'running' });
     }
@@ -364,13 +383,7 @@ export class SensorEngine {
     this.startTone(best.hz);
     this.toneHz = best.hz;
     this.calibrating = true;
-    // Give whoever tapped Start time to step back before the baseline records.
-    for (let n = SONAR_COUNTDOWN_S; n > 0 && !this.stopped; n--) {
-      this.emit({ status: 'calibrating', countdown: n });
-      await sleep(1000);
-    }
-    if (this.stopped) return;
-    this.emit({ status: 'calibrating', countdown: null });
+    this.emit({ status: 'calibrating' });
     const lefts: number[] = [];
     const rights: number[] = [];
     const leftFracs: number[] = [];

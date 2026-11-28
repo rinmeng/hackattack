@@ -5,7 +5,7 @@ How to run, demo and tune the barebones Night Watch on `feature/night-watch-inst
 ## How it works
 
 1. A sensor (old laptop or phone) opens `/night-watch/sensor` and starts. For the first 30 s (`CALIBRATION_MS`) it scans the room's background noise, so keep the room quiet.
-2. The sensor also measures the sonar's still baseline on the device: after the sweep it counts down 3 s so you can step back, then records 3 s. It then checks each frame 50 times a second, like `feature/afterlife-sonar`:
+2. The sensor also measures the sonar's still baseline on the device. Pressing Start first counts down 3 s (on the page and in a toast) so you can step back; nothing records, and the server's 30 s scan doesn't begin, until it ends. After the sweep it records the still baseline for 3 s. It then checks each frame 50 times a second, like `feature/afterlife-sonar`:
    - **Noise check:** energy in the 16–16.8 kHz guard band below the tone. Claps, talk and keys raise it, and those frames (plus 250 ms after) are dropped and shown as **noise, ignored**.
    - **Echo energy:** the echo on one side of the tone must be well above the still level (z ≥ 3) and sit at least 2 bins out, so it's a Doppler shift rather than the tone's own lobe.
    - **Sustained:** that for 6 checks in a row (about 120 ms), in any direction, so a wave counts as well as walking toward or away.
@@ -15,7 +15,7 @@ How to run, demo and tune the barebones Night Watch on `feature/night-watch-inst
    Velocity comes from the echo's energy centroid, so even a weak echo far below the tone shows on the m/s trace. After 3 s with nothing moving, the baseline slowly follows the room (a fan, a moved chair).
 
 3. Each 100 ms frame sends how many checks passed (`motion`, 0–5) and how many were noise (`noise`). After the server's 30 s quiet scan, 2 or more passing checks in a frame (≈160 ms of real movement) creates a **"Was this you?"** event. Sound is scored and shown but never triggers, and a passive-only sensor never alerts. Activity within 2 minutes extends the same event.
-4. The dashboard shows a toast with **Yes, me / Not me**, a browser notification and a beep. Answers are kept as an audit log on the **Anomalies** tab.
+4. The dashboard shows a toast with **Yes, me / Not me** (the Yes button counts down from 3 s and answers by itself at zero; the toast then shows a check and closes), a browser notification and the alert sound you pick next to the alerts button (Beep, Ding, Chime, Alarm or Siren; picking one plays it). Answers are kept as an audit log on the **Anomalies** tab.
 5. Sensors also send their 100 ms frames to a live relay (never stored), so the **Live** tab's velocity trace updates as it happens.
 6. To scan again (after moving a sensor or switching on a fan), press **Rescan** on the device's card on the dashboard, or **Rescan all**. The next 30 s that sensor sends become its new background, and the sensor page shows the countdown. The phone re-measures its sonar baseline at the same time. Events from before a rescan are never extended by activity after it. Restarting the sensor also rescans.
 
