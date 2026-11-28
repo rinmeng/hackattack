@@ -223,6 +223,7 @@ export type Database = {
           rms_peak: number;
           simulated: boolean;
           ts: string;
+          velocity: number;
           z_motion: number | null;
           z_passive: number | null;
         };
@@ -239,6 +240,7 @@ export type Database = {
           rms_peak: number;
           simulated?: boolean;
           ts: string;
+          velocity?: number;
           z_motion?: number | null;
           z_passive?: number | null;
         };
@@ -254,6 +256,7 @@ export type Database = {
           rms_peak?: number;
           simulated?: boolean;
           ts?: string;
+          velocity?: number;
           z_motion?: number | null;
           z_passive?: number | null;
         };
