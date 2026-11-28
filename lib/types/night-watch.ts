@@ -179,3 +179,6 @@ export interface NwSonarScope {
   hzPerBin: number;
   toneHz: number;
 }
+
+/** Sound the dashboard plays when a new alert arrives. */
+export type NwAlertSound = 'beep' | 'ding' | 'chime' | 'alarm' | 'siren';

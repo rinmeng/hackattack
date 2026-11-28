@@ -4,35 +4,33 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Bell, BellOff, BellRing } from 'lucide-react';
 
+import { AlertToast } from '@/components/night-watch/AlertToast';
 import { Text } from '@/components/Text';
-import { Button } from '@/components/ui';
+import { Button, NativeSelect, NativeSelectOption } from '@/components/ui';
 import { useNightWatchStream } from '@/hooks/use-night-watch-stream';
 import { useToast } from '@/hooks/use-toast';
+import {
+  ALERT_SOUNDS,
+  DEFAULT_ALERT_SOUND,
+  isAlertSound,
+  playAlertSound,
+} from '@/lib/night-watch/alert-sounds';
+import { DURATIONS } from '@/lib/durations';
 import { answerEvent } from '@/lib/night-watch/client-api';
-import { ALERT_FRESH_MS } from '@/lib/night-watch/constants';
+import { ALERT_FRESH_MS, AUTO_CONFIRM_S } from '@/lib/night-watch/constants';
 import { deviceNames } from '@/lib/night-watch/format';
-import type { NwEventRow } from '@/lib/types';
+import type { NwAlertSound, NwEventRow } from '@/lib/types';
 
 const isUnanswered = (e: NwEventRow) => e.resolved_at === null && e.status === 'pending';
 
-/** Short Web Audio beep. */
-function beep(ctx: AudioContext) {
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.frequency.value = 880;
-  const t = ctx.currentTime;
-  gain.gain.setValueAtTime(0.0001, t);
-  gain.gain.exponentialRampToValueAtTime(0.15, t + 0.02);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(t);
-  osc.stop(t + 0.2);
-}
+const noop = () => undefined;
+
+const SOUND_STORAGE_KEY = 'night-watch:alert-sound';
 
 /**
  * Turns each new event into a "Was this you?" toast (with Yes / No), a browser
- * notification and a beep. Sound and notifications need a click first ("Enable
+ * notification and the chosen alert sound. The Yes button counts down, and at zero
+ * it answers "Yes, me" by itself; either way the toast shows a check and closes. Sound and notifications need a click first ("Enable
  * alerts"), which also asks for notification permission.
  */
 export function AlertCenter() {
@@ -43,12 +41,34 @@ export function AlertCenter() {
   const [permission, setPermission] = useState<
     NotificationPermission | 'unsupported' | null
   >(null);
+  const [sound, setSound] = useState<NwAlertSound>(DEFAULT_ALERT_SOUND);
   const audioRef = useRef<AudioContext | null>(null);
-  // Events already alerted on, so each one alerts once.
-  const seenRef = useRef<Set<string> | null>(null);
 
   useEffect(() => {
+    const saved = localStorage.getItem(SOUND_STORAGE_KEY);
+    // oxlint-disable-next-line react/set-state-in-effect -- syncing once from localStorage (an external system) after mount; reading it during render would break hydration
+    if (isAlertSound(saved)) setSound(saved);
+  }, []);
+  // Events already alerted on, so each one alerts once.
+  const seenRef = useRef<Set<string> | null>(null);
+  // Auto-confirm countdowns, by event id.
+  const timersRef = useRef(new Map<string, ReturnType<typeof setInterval>>());
+  // Latest events, so a countdown can tell if the event was answered elsewhere.
+  const eventsRef = useRef(events);
+  useEffect(() => {
+    eventsRef.current = events;
+  }, [events]);
+
+  const stopCountdown = useCallback((id: string) => {
+    clearInterval(timersRef.current.get(id));
+    timersRef.current.delete(id);
+  }, []);
+
+  useEffect(() => {
+    const timers = timersRef.current;
     return () => {
+      for (const t of timers.values()) clearInterval(t);
+      timers.clear();
       void audioRef.current?.close().catch(() => undefined);
       audioRef.current = null;
     };
@@ -60,18 +80,32 @@ export function AlertCenter() {
   );
 
   // Answers straight from the toast; the event stays in the Anomalies audit log.
+  // "Yes, me" turns the same toast into a check mark, which then closes itself.
   const answer = useCallback(
     async (id: string, action: 'confirm' | 'deny') => {
+      stopCountdown(id);
+      // A custom toast has no built-in close on click, so "Not me" closes it here.
+      if (action === 'deny') toast.dismiss(id);
       try {
         patchEvent(await answerEvent(id, action));
-        toast.success(action === 'confirm' ? 'Logged as you.' : 'Logged as not you.');
+        if (action === 'confirm') {
+          toast.custom(
+            () => <AlertToast title='' secondsLeft={null} onYes={noop} onNo={noop} />,
+            { id, duration: Infinity }
+          );
+          // The toast was created with duration Infinity, so close it by hand.
+          setTimeout(() => toast.dismiss(id), DURATIONS.TOAST_CHECK);
+        } else {
+          toast.success('Logged as not you.');
+        }
       } catch (error) {
+        toast.dismiss(id);
         toast.error(
           error instanceof Error ? error.message : 'Could not save the answer.'
         );
       }
     },
-    [patchEvent, toast]
+    [patchEvent, toast, stopCountdown]
   );
 
   useEffect(() => {
@@ -85,12 +119,36 @@ export function AlertCenter() {
       seenRef.current.add(e.id);
       if (!isUnanswered(e) || serverTime - Date.parse(e.ts) > ALERT_FRESH_MS) continue;
       const title = `Activity in ${names.get(e.device_id) ?? e.device_id}. Was this you?`;
-      toast.warning(title, {
-        description: e.reason,
-        duration: Infinity,
-        action: { label: 'Yes, me', onClick: () => void answer(e.id, 'confirm') },
-        cancel: { label: 'Not me', onClick: () => void answer(e.id, 'deny') },
-      });
+      const show = (secondsLeft: number) =>
+        toast.custom(
+          () => (
+            <AlertToast
+              title={title}
+              secondsLeft={secondsLeft}
+              onYes={() => void answer(e.id, 'confirm')}
+              onNo={() => void answer(e.id, 'deny')}
+            />
+          ),
+          { id: e.id, duration: Infinity }
+        );
+      let left = AUTO_CONFIRM_S;
+      show(left);
+      timersRef.current.set(
+        e.id,
+        setInterval(() => {
+          left -= 1;
+          const latest = eventsRef.current.find((x) => x.id === e.id);
+          if (latest && !isUnanswered(latest)) {
+            // Answered somewhere else (Anomalies tab, another dashboard).
+            stopCountdown(e.id);
+            toast.dismiss(e.id);
+          } else if (left <= 0) {
+            void answer(e.id, 'confirm');
+          } else {
+            show(left);
+          }
+        }, 1_000)
+      );
       if (enabled && permission === 'granted') {
         try {
           new Notification(title, {
@@ -101,9 +159,19 @@ export function AlertCenter() {
           // Some browsers only allow notifications from a service worker.
         }
       }
-      if (enabled && audioRef.current) beep(audioRef.current);
+      if (enabled && audioRef.current) playAlertSound(audioRef.current, sound);
     }
-  }, [events, enabled, permission, names, serverTime, toast, answer]);
+  }, [
+    events,
+    enabled,
+    permission,
+    names,
+    serverTime,
+    toast,
+    answer,
+    stopCountdown,
+    sound,
+  ]);
 
   const enable = async () => {
     audioRef.current ??= new AudioContext();
@@ -116,7 +184,17 @@ export function AlertCenter() {
       setPermission(Notification.permission);
     }
     setEnabled(true);
-    beep(audioRef.current);
+    playAlertSound(audioRef.current, sound);
+  };
+
+  // Picking a sound saves it and plays a preview (the change is a user gesture,
+  // so the browser lets audio start).
+  const pickSound = async (next: NwAlertSound) => {
+    setSound(next);
+    localStorage.setItem(SOUND_STORAGE_KEY, next);
+    audioRef.current ??= new AudioContext();
+    await audioRef.current.resume();
+    playAlertSound(audioRef.current, next);
   };
 
   return (
@@ -139,7 +217,24 @@ export function AlertCenter() {
             ? 'not supported here'
             : permission}
       </Text>
-      <div className='ml-auto'>
+      <div className='ml-auto flex items-center gap-2'>
+        <Text variant='muted' size='xs'>
+          Sound
+        </Text>
+        <NativeSelect
+          aria-label='Alert sound'
+          size='sm'
+          value={sound}
+          onChange={(ev) => {
+            if (isAlertSound(ev.target.value)) void pickSound(ev.target.value);
+          }}
+        >
+          {ALERT_SOUNDS.map((s) => (
+            <NativeSelectOption key={s.value} value={s.value}>
+              {s.label}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
         {enabled ? (
           <Button size='sm' variant='outline' onClick={() => setEnabled(false)}>
             <BellOff /> Mute alerts

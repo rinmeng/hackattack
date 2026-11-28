@@ -132,3 +132,5 @@ export const STREAM_EVENTS_WINDOW_MS = 24 * 60 * 60_000;
 export const DASHBOARD_DAYS = 14;
 /** Only events this recent (by ts) trigger toasts, sounds and notifications. */
 export const ALERT_FRESH_MS = 10 * 60_000;
+/** A new alert toast answers "Yes, me" by itself after this long unless tapped. */
+export const AUTO_CONFIRM_S = 3;
