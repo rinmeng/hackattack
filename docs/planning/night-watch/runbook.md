@@ -5,7 +5,7 @@ How to run, demo and tune the barebones Night Watch on `feature/night-watch-inst
 ## How it works
 
 1. A sensor (old laptop or phone) opens `/night-watch/sensor` and starts. For the first 30 s (`CALIBRATION_MS`) it scans the room's background noise, so keep the room quiet.
-2. From then on, any second clearly above that scan (sound or sonar motion at z ≥ `Z_THRESHOLD`) creates a **"Was this you?"** event. Activity within 2 minutes extends the same event.
+2. From then on, any second of ultrasonic sonar motion clearly above that scan (z ≥ `Z_THRESHOLD`, about 0.33 m/s of movement) creates a **"Was this you?"** event. Sound is scored and shown but never triggers an event, and a passive-only sensor never alerts. Bursts that swamp the tone (claps, knocks, touching the phone) count as no motion. Activity within 2 minutes extends the same event.
 3. The dashboard shows a toast with **Yes, me / Not me**, a browser notification and a beep. Answers are kept as an audit log on the **Anomalies** tab.
 4. Sensors also send their 100 ms frames to a live relay (never stored), so the **Live** tab's velocity trace updates as it happens.
 5. To scan again (after moving a sensor or switching on a fan), press **Rescan** on the device's card on the dashboard, or **Rescan all**. The next 30 s that sensor sends become its new background, and the sensor page shows the countdown. Events from before a rescan are never extended by activity after it. Restarting the sensor also rescans.
@@ -83,15 +83,15 @@ The simulator adds four devices: daytime activity, quiet nights, HVAC cycles, la
 
 All knobs live in `lib/night-watch/constants.ts`.
 
-| Symptom                               | Knob                                                                                         |
-| ------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Too many events in a quiet room       | Raise `Z_THRESHOLD` (default 4) or the `MAD_FLOOR` of the noisy feature                      |
-| Misses quiet footsteps                | Lower `Z_THRESHOLD` a little (3–3.5)                                                         |
-| Fridge or HVAC cycles trigger events  | Restart the sensor while it's running so the scan includes it, or raise `MAD_FLOOR.rms_peak` |
-| One long activity creates many events | Raise `EVENT_MERGE_MS` (2 min)                                                               |
-| Scan too short or noisy               | Raise `CALIBRATION_MS` (30 s)                                                                |
-| Velocity trace too flat or clipped    | `TRACE_RANGE_MPS` (±1.5 m/s)                                                                 |
-| Sonar never qualifies                 | Lower `SONAR_MIN_SNR_DB` carefully, raise `SONAR_TONE_GAIN`, aim the speaker into the room   |
+| Symptom                               | Knob                                                                                       |
+| ------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Too many events in a quiet room       | Raise `MAD_FLOOR.motion` (0.5 ≈ 0.33 m/s; 1 ≈ 0.66 m/s) or `Z_THRESHOLD` (4)               |
+| Misses slow or distant movement       | Lower `MAD_FLOOR.motion` a little (0.35–0.4)                                               |
+| Fan or curtain movement triggers      | Rescan with it running so the scan includes it                                             |
+| One long activity creates many events | Raise `EVENT_MERGE_MS` (2 min)                                                             |
+| Scan too short or noisy               | Raise `CALIBRATION_MS` (30 s)                                                              |
+| Velocity trace too flat or clipped    | `TRACE_RANGE_MPS` (±1.5 m/s)                                                               |
+| Sonar never qualifies                 | Lower `SONAR_MIN_SNR_DB` carefully, raise `SONAR_TONE_GAIN`, aim the speaker into the room |
 
 ## Notes
 

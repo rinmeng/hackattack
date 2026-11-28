@@ -180,7 +180,7 @@ export function createMemoryStore(): NightWatchStore {
       const t = ms(to) + 1;
       for (const [deviceId, series] of state().readings) {
         for (const r of rangeOf(series, f, t)) {
-          if ((r.z_passive ?? 0) >= z || (r.z_motion ?? 0) >= z) {
+          if ((r.z_motion ?? 0) >= z) {
             out.push({ device_id: deviceId, ts: r.ts });
           }
         }

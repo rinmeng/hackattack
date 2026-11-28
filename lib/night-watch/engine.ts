@@ -202,19 +202,15 @@ export async function ingest(
 }
 
 // ---------------------------------------------------------------------------
-// Detection: any hit above the scan becomes (or extends) a "Was this you?" event
+// Detection: any sonar motion above the scan becomes (or extends) a "Was this you?" event
 // ---------------------------------------------------------------------------
 
-function describe(zPassive: number, zMotion: number, agreeing: number): string {
-  const sound = zPassive >= Z_THRESHOLD;
-  const motion = zMotion >= Z_THRESHOLD;
+function describe(zPassive: number, agreeing: number): string {
   const what =
-    sound && motion
-      ? 'sound + motion above the background noise'
-      : motion
-        ? 'motion above the background noise'
-        : 'sound above the background noise';
-  return agreeing > 0 ? `${what}; ${agreeing + 1} sensors heard it within 10 s` : what;
+    zPassive >= Z_THRESHOLD
+      ? 'sonar motion, with sound, above the background'
+      : 'sonar motion above the background';
+  return agreeing > 0 ? `${what}; ${agreeing + 1} sensors saw it within 10 s` : what;
 }
 
 function lowerBound(arr: readonly number[], target: number): number {
@@ -250,7 +246,8 @@ async function detect(
   simulated: boolean,
   scanStart: number
 ): Promise<number> {
-  const hits = rows.filter((r) => Math.max(r.zp, r.zm) >= Z_THRESHOLD);
+  // Only ultrasonic sonar motion triggers; sound is too easily set off by noise.
+  const hits = rows.filter((r) => r.zm >= Z_THRESHOLD);
   if (hits.length === 0) return 0;
 
   const first = hits[0].ms;
@@ -296,7 +293,7 @@ async function detect(
       open.z_passive = round(Math.max(open.z_passive ?? 0, r.zp), 3);
       open.z_motion = round(Math.max(open.z_motion ?? 0, r.zm), 3);
       open.sensors_agreed = [...new Set([...open.sensors_agreed, ...agreeing])];
-      open.reason = describe(open.z_passive, open.z_motion, open.sensors_agreed.length);
+      open.reason = describe(open.z_passive, open.sensors_agreed.length);
       dirty = true;
       continue;
     }
@@ -311,7 +308,7 @@ async function detect(
       z_passive: round(r.zp, 3),
       z_motion: round(r.zm, 3),
       sensors_agreed: agreeing,
-      reason: describe(r.zp, r.zm, agreeing.length),
+      reason: describe(r.zp, agreeing.length),
       status: 'pending',
       simulated,
     });

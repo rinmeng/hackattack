@@ -59,6 +59,7 @@ Each phase is one or more small commits on `feature/afterlife-night-watch`.
 - 2026-11-28: Added instant detection on `feature/night-watch-instant-mode`. Each sensor session scans 30 s of background noise, and any hit above it is a non-escalating "Was this you?" event, with no learning and no arrival context.
 - 2026-11-28: Live trace in the style of `feature/afterlife-sonar` (single tone, toward/away; not the stereo left/right port). Sensors push 100 ms frames to `/api/night-watch/live`, an in-process relay that is never stored, so the dashboard updates as it happens. A second migration adds `nw_readings.velocity`.
 - 2026-11-28: Stripped `feature/night-watch-instant-mode` to the barebones version: removed learning (baselines, nights, drift, rebuild), hard rules, arrival and late windows, labels, walk tests, escalation, and the Patterns, Evaluation and Devices & rules tabs, plus their routes and server actions. The learned-mode tables and SQL functions stay in the database, unused; dropping them needs its own migration. The full MVP remains on `feature/afterlife-night-watch`.
+- 2026-11-28: Events on `feature/night-watch-instant-mode` now come from ultrasonic sonar motion only. Real data from an iPhone 15 showed sound alone triggered most alerts (footsteps, typing, voices). The motion MAD floor dropped from 1 to 0.5, so z 4 is about 3 Doppler bins (≈0.33 m/s), and frames where the tone's echo hits the scan limit (a clap or touch swamping it) count as no motion. Sound is still scored and stored.
 
 ## Open questions
 

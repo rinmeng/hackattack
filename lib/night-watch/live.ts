@@ -23,14 +23,11 @@ export async function loadDevicesLive(store: NightWatchStore): Promise<NwDeviceL
         rms: r.rms_peak,
         motion: r.motion,
         velocity: r.velocity,
-        z: Math.max(r.z_passive ?? 0, r.z_motion ?? 0),
+        z: r.z_motion ?? 0,
       }));
       const lastSeen = device.last_seen_at ? Date.parse(device.last_seen_at) : 0;
       const online = now - lastSeen <= ONLINE_TIMEOUT_MS;
-      const active =
-        online &&
-        latest !== null &&
-        Math.max(latest.z_passive ?? 0, latest.z_motion ?? 0) >= Z_THRESHOLD;
+      const active = online && latest !== null && (latest.z_motion ?? 0) >= Z_THRESHOLD;
       return {
         device,
         role: device.role === 'entrance' ? 'entrance' : 'interior',

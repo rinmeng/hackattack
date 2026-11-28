@@ -23,6 +23,7 @@ import {
   RETRY_MAX_MS,
   SONAR_CALIBRATION_MS,
   SONAR_FFT_SIZE,
+  SONAR_MAX_SCAN_BINS,
   SONAR_MIN_SNR_DB,
   SONAR_SCOPE_BINS,
   SONAR_SETTLE_MS,
@@ -419,16 +420,18 @@ export class SensorEngine {
       if (buf) {
         const toneBin = binOf(this.toneHz, ctx.sampleRate, SONAR_FFT_SIZE);
         const bw = toneBandwidth(buf, toneBin);
-        motion = motionScore(bw, this.calibration);
+        // An edge at the scan limit (≈4.4 m/s) is no person: a clap, knock or touch
+        // swamped the tone. Count it as no motion.
+        const swamped = bw.left >= SONAR_MAX_SCAN_BINS || bw.right >= SONAR_MAX_SCAN_BINS;
+        motion = swamped ? 0 : motionScore(bw, this.calibration);
         // Signed: right of the peak (higher pitch) = toward, left = away.
         // Fractional edges, so speed moves smoothly instead of in ~0.1 m/s steps.
         const shiftBins =
           Math.max(0, bw.rightFrac - this.calibration.rightFrac) -
           Math.max(0, bw.leftFrac - this.calibration.leftFrac);
-        velocity = dopplerSpeed(
-          shiftBins * (ctx.sampleRate / SONAR_FFT_SIZE),
-          this.toneHz
-        );
+        velocity = swamped
+          ? 0
+          : dopplerSpeed(shiftBins * (ctx.sampleRate / SONAR_FFT_SIZE), this.toneHz);
         const { db, center } = spectrumAround(buf, toneBin, SONAR_SCOPE_BINS);
         scope = {
           db,

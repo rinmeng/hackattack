@@ -111,7 +111,7 @@ export function createSupabaseStore(): NightWatchStore {
           .select('device_id, ts')
           .gte('ts', from)
           .lte('ts', to)
-          .or(`z_passive.gte.${z},z_motion.gte.${z}`)
+          .gte('z_motion', z)
           .order('ts', { ascending: true })
           .order('device_id', { ascending: true })
           .range(offset, offset + PAGE_SIZE - 1);

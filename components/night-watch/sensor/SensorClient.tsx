@@ -250,7 +250,8 @@ export function SensorClient() {
               onCheckedChange={togglePassive}
             />
             <FieldLabel htmlFor='nw-pets'>
-              Passive only (pets): no inaudible tone, sound features only
+              Passive only (pets): no inaudible tone, so this device logs sound but never
+              alerts
             </FieldLabel>
           </Field>
           <Text variant='caption' size='xs' className='sm:col-span-2'>

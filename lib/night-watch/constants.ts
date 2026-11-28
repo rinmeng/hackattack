@@ -91,7 +91,8 @@ export const MAD_FLOOR: Record<NwFeature, number> = {
   rms_peak: 1.5,
   band_mid: 1.5,
   flux: 0.02,
-  motion: 1,
+  // Still room: motion is 0, so this sets the trigger. z 4 ≈ 3 bins ≈ 0.33 m/s.
+  motion: 0.5,
 };
 /**
  * Background-noise scan at the start of each sensor session. Keep the room quiet;
@@ -100,7 +101,10 @@ export const MAD_FLOOR: Record<NwFeature, number> = {
 export const CALIBRATION_MS = 30_000;
 /** Fewest scan seconds needed to trust the background noise. */
 export const CALIBRATION_MIN_SECONDS = 20;
-/** z (sound or motion) at or above this, against the scan, creates an event. */
+/**
+ * Sonar motion z at or above this, against the scan, creates an event. Sound is scored
+ * and shown but never triggers on its own.
+ */
 export const Z_THRESHOLD = 4;
 /** Hits within this gap extend the same event instead of starting a new one. */
 export const EVENT_MERGE_MS = 120_000;

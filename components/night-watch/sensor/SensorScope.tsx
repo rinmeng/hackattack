@@ -169,7 +169,7 @@ export function SensorScope({
           Drawn on this device; the dashboard gets the same trace from the numbers sent.{' '}
           {sonar
             ? 'Bars are the echo of the inaudible tone. Movement spreads energy to the sides: right (red) is moving toward the device, left (blue) is moving away. Grey is the still width from calibration; the dashed line is the 10% edge.'
-            : 'Sonar isn\u2019t running on this device, so the trace shows sound level instead of velocity.'}
+            : 'Sonar isn\u2019t running on this device, so the trace shows sound level instead of velocity. Only sonar motion alerts, so this device won\u2019t.'}
         </CardDescription>
       </CardHeader>
       <CardContent className='flex flex-col gap-3'>

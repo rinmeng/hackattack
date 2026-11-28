@@ -43,7 +43,7 @@ export interface NightWatchStore {
     offset: number,
     limit: number
   ): Promise<NwReadingRow[]>;
-  /** Seconds in [from, to] where z_passive or z_motion reached `z`. */
+  /** Seconds in [from, to] where z_motion (sonar) reached `z`. */
   hitsBetween(from: string, to: string, z: number): Promise<NwHit[]>;
 
   /** Median/MAD per feature for one device over [from, to) (the background scan). */
