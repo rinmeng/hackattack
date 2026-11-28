@@ -79,6 +79,18 @@ export function createSupabaseStore(): NightWatchStore {
       return data;
     },
 
+    async recentReadings(deviceId, from, limit) {
+      const { data, error } = await db()
+        .from('nw_readings')
+        .select('*')
+        .eq('device_id', deviceId)
+        .gte('ts', from)
+        .order('ts', { ascending: false })
+        .limit(limit);
+      fail('recent readings', error);
+      return (data ?? []).reverse();
+    },
+
     async readingsPage(from, to, offset, limit) {
       const { data, error } = await db()
         .from('nw_readings')

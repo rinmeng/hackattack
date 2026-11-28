@@ -203,6 +203,11 @@ export function createMemoryStore(): NightWatchStore {
       return series?.rows[series.rows.length - 1] ?? null;
     },
 
+    async recentReadings(deviceId, from, limit) {
+      const rows = [...rangeOf(state().readings.get(deviceId), ms(from), Infinity)];
+      return rows.slice(-limit);
+    },
+
     async readingsPage(from, to, offset, limit) {
       const all: NwReadingRow[] = [];
       const f = ms(from);

@@ -1,8 +1,8 @@
 import 'server-only';
 
-import type { NwDeviceLive } from '@/lib/types';
+import type { NwDeviceLive, NwLivePoint } from '@/lib/types';
 
-import { ONLINE_TIMEOUT_MS, Z_THRESHOLD } from './constants';
+import { LIVE_CHART_MS, ONLINE_TIMEOUT_MS, Z_THRESHOLD } from './constants';
 import { asRole, deviceNights } from './engine';
 import { parseCapabilities, parseHealth } from './schema';
 import type { NightWatchStore } from './store';
@@ -17,7 +17,18 @@ export async function loadDevicesLive(
   const now = Date.now();
   const list = await Promise.all(
     devices.map(async (device): Promise<NwDeviceLive> => {
-      const latest = await store.latestReading(device.id);
+      const rows = await store.recentReadings(
+        device.id,
+        new Date(now - LIVE_CHART_MS).toISOString(),
+        Math.ceil(LIVE_CHART_MS / 1000) + 5
+      );
+      const latest = rows[rows.length - 1] ?? (await store.latestReading(device.id));
+      const recent: NwLivePoint[] = rows.map((r) => ({
+        t: Date.parse(r.ts),
+        rms: r.rms_peak,
+        motion: r.motion,
+        z: Math.max(r.z_passive ?? 0, r.z_motion ?? 0),
+      }));
       const lastSeen = device.last_seen_at ? Date.parse(device.last_seen_at) : 0;
       const online = now - lastSeen <= ONLINE_TIMEOUT_MS;
       const active =
@@ -30,6 +41,7 @@ export async function loadDevicesLive(
         capabilities: parseCapabilities(device.capabilities),
         health: parseHealth(device.health),
         latest,
+        recent,
         online,
         active,
         nights: nightMap.get(device.id) ?? 0,

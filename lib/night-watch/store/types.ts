@@ -40,6 +40,8 @@ export interface NightWatchStore {
   /** Upserts on (device_id, ts) so retried batches are idempotent. */
   insertReadings(rows: TablesInsert<'nw_readings'>[]): Promise<void>;
   latestReading(deviceId: string): Promise<NwReadingRow | null>;
+  /** A device's readings since `from` (inclusive), oldest first, at most `limit`. */
+  recentReadings(deviceId: string, from: string, limit: number): Promise<NwReadingRow[]>;
   /** Readings in [from, to), ordered by ts then device, one page at `offset`. */
   readingsPage(
     from: string,

@@ -114,6 +114,16 @@ export interface NwHit {
   ts: string;
 }
 
+/** One second of a device's readings, trimmed for the live chart. */
+export interface NwLivePoint {
+  /** Epoch ms. */
+  t: number;
+  rms: number;
+  motion: number;
+  /** max(z sound, z motion) at ingest. */
+  z: number;
+}
+
 /** A device as the dashboard shows it. */
 export interface NwDeviceLive {
   device: NwDeviceRow;
@@ -121,6 +131,8 @@ export interface NwDeviceLive {
   capabilities: NwCapabilities | null;
   health: NwHealth | null;
   latest: NwReadingRow | null;
+  /** Last LIVE_CHART_MS of readings, oldest first (for the Live tab chart). */
+  recent: NwLivePoint[];
   online: boolean;
   active: boolean;
   nights: number;

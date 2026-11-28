@@ -160,7 +160,9 @@ export const CACHE_TTL_MS = 60_000;
 /** A device seen within this long is online. */
 export const ONLINE_TIMEOUT_MS = 15_000;
 /** SSE push interval. */
-export const STREAM_TICK_MS = 2_000;
+export const STREAM_TICK_MS = 1_000;
+/** Live tab: seconds of readings streamed per device for its rolling chart. */
+export const LIVE_CHART_MS = 60_000;
 /** Events newer than this (by ts) are sent on every SSE tick. */
 export const STREAM_EVENTS_WINDOW_MS = 24 * 60 * 60_000;
 /** Days of history the dashboard loads. */

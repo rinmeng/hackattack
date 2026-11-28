@@ -4,6 +4,7 @@ import { Activity, Radio, Waves } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 
 import { EmptyState } from '@/components/EmptyState';
+import { LiveDeviceChart } from '@/components/night-watch/LiveDeviceChart';
 import { StatTile } from '@/components/night-watch/StatTile';
 import { Text } from '@/components/Text';
 import {
@@ -55,7 +56,9 @@ export function LiveTab({ activity }: LiveTabProps) {
   return (
     <div className='flex flex-col gap-6'>
       <Text variant='muted' size='sm'>
-        {connected ? 'Live: updates every 2 s.' : 'Reconnecting to the live stream…'}
+        {connected
+          ? 'Live: updates every second. Each card shows the last minute: level line, motion bars (sonar devices), red dots above the background.'
+          : 'Reconnecting to the live stream…'}
       </Text>
       <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-3'>
         {devices.map((d, i) => {
@@ -88,6 +91,13 @@ export function LiveTab({ activity }: LiveTabProps) {
                 </CardDescription>
               </CardHeader>
               <CardContent className='grid grid-cols-2 gap-2'>
+                <div className='col-span-2'>
+                  <LiveDeviceChart
+                    points={d.recent}
+                    now={serverTime}
+                    sonar={d.capabilities?.sonar ?? false}
+                  />
+                </div>
                 <StatTile label='Level' value={r ? `${r.rms_peak.toFixed(1)} dB` : '—'} />
                 <StatTile label='Motion' value={r ? r.motion.toFixed(0) : '—'} />
                 <StatTile
