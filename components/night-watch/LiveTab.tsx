@@ -1,15 +1,17 @@
 'use client';
 
-import { Activity, Radio, Waves } from 'lucide-react';
+import { useState } from 'react';
+
+import { Activity, Radio, RotateCcw, Waves } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 
 import { EmptyState } from '@/components/EmptyState';
-import { LiveDeviceChart } from '@/components/night-watch/LiveDeviceChart';
 import { VelocityTrace } from '@/components/night-watch/VelocityTrace';
 import { StatTile } from '@/components/night-watch/StatTile';
 import { Text } from '@/components/Text';
 import {
   Badge,
+  Button,
   Card,
   CardContent,
   CardDescription,
@@ -23,7 +25,9 @@ import {
   type ChartConfig,
 } from '@/components/ui';
 import { useNightWatchStream } from '@/hooks/use-night-watch-stream';
-import { CALIBRATION_MS } from '@/lib/night-watch/constants';
+import { useToast } from '@/hooks/use-toast';
+import { requestRescan } from '@/lib/night-watch/client-api';
+import { CALIBRATION_MS, LIVE_CHART_MS, Z_THRESHOLD } from '@/lib/night-watch/constants';
 import { fmtAgo, seriesColor } from '@/lib/night-watch/format';
 import type { NwActivityPoint, NwDeviceLive } from '@/lib/types';
 import { getDelayClass } from '@/utils/animations';
@@ -35,6 +39,32 @@ interface LiveTabProps {
 
 export function LiveTab({ activity }: LiveTabProps) {
   const { devices, serverTime, connected, events, live } = useNightWatchStream();
+  const { toast } = useToast();
+  const [rescanning, setRescanning] = useState<string | null>(null);
+
+  /** Scan start (sensor start or a dashboard rescan) vs the latest second, both on the sensor's clock. */
+  const scanning = (d: NwDeviceLive) => {
+    const started = Math.max(
+      d.health?.startedAt ?? 0,
+      d.device.baseline_from ? Date.parse(d.device.baseline_from) : 0
+    );
+    const latest = d.latest ? Date.parse(d.latest.ts) : 0;
+    return started > 0 && latest < started + CALIBRATION_MS;
+  };
+
+  const startRescan = async (deviceId?: string) => {
+    setRescanning(deviceId ?? 'all');
+    try {
+      const count = await requestRescan(deviceId);
+      toast.success(
+        `Rescanning ${count === 1 ? 'the background noise' : `${count} sensors`}: keep the room quiet for 30 s.`
+      );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not start the rescan.');
+    } finally {
+      setRescanning(null);
+    }
+  };
 
   /** Live 100 ms frames when the relay has them, else the stored 1 s readings. */
   const traceFor = (d: NwDeviceLive) => {
@@ -86,11 +116,21 @@ export function LiveTab({ activity }: LiveTabProps) {
 
   return (
     <div className='flex flex-col gap-6'>
-      <Text variant='muted' size='sm'>
-        {connected
-          ? 'Live: updates every second. Each card shows the last minute: level line, motion bars (sonar devices), red dots above the background.'
-          : 'Reconnecting to the live stream…'}
-      </Text>
+      <div className='flex flex-wrap items-center justify-between gap-3'>
+        <Text variant='muted' size='sm'>
+          {connected
+            ? 'Live. Top: the last 10 s, 10 frames a second. Bottom: the last minute; red strip = above the background scan.'
+            : 'Reconnecting to the live stream…'}
+        </Text>
+        <Button
+          size='sm'
+          variant='outline'
+          disabled={rescanning !== null}
+          onClick={() => void startRescan()}
+        >
+          <RotateCcw /> Rescan all
+        </Button>
+      </div>
       <div className='grid gap-4 lg:grid-cols-2'>
         {devices.map((d, i) => {
           const r = d.latest;
@@ -111,9 +151,19 @@ export function LiveTab({ activity }: LiveTabProps) {
                     )}
                     {d.device.room}
                   </span>
-                  <Badge variant={d.online ? 'default' : 'outline'}>
-                    {d.online ? (d.active ? 'Active' : 'Online') : 'Offline'}
-                  </Badge>
+                  <span className='flex items-center gap-2'>
+                    <Button
+                      size='xs'
+                      variant='outline'
+                      disabled={rescanning !== null}
+                      onClick={() => void startRescan(d.device.id)}
+                    >
+                      <RotateCcw /> Rescan
+                    </Button>
+                    <Badge variant={d.online ? 'default' : 'outline'}>
+                      {d.online ? (d.active ? 'Active' : 'Online') : 'Offline'}
+                    </Badge>
+                  </span>
                 </CardTitle>
                 <CardDescription>
                   {d.device.name} · {d.role} ·{' '}
@@ -143,11 +193,24 @@ export function LiveTab({ activity }: LiveTabProps) {
                   })()}
                 </div>
                 <div className='col-span-2'>
-                  <LiveDeviceChart
-                    points={d.recent}
-                    now={serverTime}
-                    sonar={d.capabilities?.sonar ?? false}
+                  <VelocityTrace
+                    kind='level'
+                    windowMs={LIVE_CHART_MS}
+                    // Stored seconds arrive once a second, so run 1.5 s behind them.
+                    delayMs={1_500}
+                    strip={{ label: 'above scan', tone: 'alert' }}
+                    className='h-36 w-full'
+                    now={d.recent.length ? d.recent[d.recent.length - 1].t : serverTime}
+                    points={d.recent.map((p) => ({
+                      t: p.t,
+                      v: p.rms,
+                      moving: p.z >= Z_THRESHOLD,
+                    }))}
+                    markers={traceFor(d).markers}
                   />
+                  <Text variant='caption' size='xs'>
+                    Last minute (stored 1 s readings)
+                  </Text>
                 </div>
                 <StatTile label='Level' value={r ? `${r.rms_peak.toFixed(1)} dB` : '—'} />
                 <StatTile label='Motion' value={r ? r.motion.toFixed(0) : '—'} />
@@ -169,7 +232,7 @@ export function LiveTab({ activity }: LiveTabProps) {
                   value={
                     !d.online
                       ? 'Offline'
-                      : d.health && serverTime < d.health.startedAt + CALIBRATION_MS
+                      : scanning(d)
                         ? 'Scanning background noise…'
                         : 'Watching (noise scanned)'
                   }

@@ -27,19 +27,28 @@ interface VelocityTraceProps {
   /** Time of the newest point (epoch ms, on the sensor's clock). */
   now: number;
   kind: 'velocity' | 'level';
+  /** Width of the plot in time (default 10 s). */
+  windowMs?: number;
+  /**
+   * How far behind the newest point the plot runs, so points that arrive in batches
+   * are already there when they scroll into view (default 250 ms; use more than the
+   * batch interval, e.g. 1.5 s for once-a-second data).
+   */
+  delayMs?: number;
+  /** What the top strip marks (default: moving, in the motion colour). */
+  strip?: { label: string; tone: 'moving' | 'alert' };
   className?: string;
 }
 
 const PAD = { left: 40, right: 10, top: 22, bottom: 20 };
 const STRIP_PX = 4;
 const GRID_MPS = 0.5;
-/**
- * The plot runs this far behind the newest point, so frames (which arrive in small
- * batches) are already there when they scroll into view.
- */
-const DISPLAY_DELAY_MS = 250;
-/** Never extrapolate further than this past the newest point if frames stop. */
-const MAX_EXTRAPOLATE_MS = 600;
+/** Default delay behind the newest point (see `delayMs`). */
+const DEFAULT_DELAY_MS = 250;
+/** How quickly the clock estimate follows new batches (0–1; small = steadier). */
+const CLOCK_SMOOTHING = 0.08;
+/** A clock jump bigger than this (sensor restarted, tab woke up) is taken at once. */
+const CLOCK_RESET_MS = 2_000;
 /** Points averaged either side when smoothing the curve. */
 const SMOOTH_RADIUS = 1;
 
@@ -109,11 +118,10 @@ function draw(
   if (plotW <= 0 || plotH <= 0) return;
 
   const { kind } = props;
-  const left = now - TRACE_WINDOW_MS;
+  const windowMs = props.windowMs ?? TRACE_WINDOW_MS;
+  const left = now - windowMs;
   // Keep one point either side of the window so the curve reaches both edges.
-  const visible = props.points.filter(
-    (p) => p.t >= left - 1000 && p.t <= now + MAX_EXTRAPOLATE_MS
-  );
+  const visible = props.points.filter((p) => p.t >= left - 1000);
   let lo = -TRACE_RANGE_MPS;
   let hi = TRACE_RANGE_MPS;
   if (kind === 'level') {
@@ -122,7 +130,7 @@ function draw(
     hi = values.length ? Math.ceil(Math.max(...values) + 3) : -40;
   }
   // Half-pixel offsets keep 1 px lines crisp.
-  const x = (t: number) => PAD.left + (1 - (now - t) / TRACE_WINDOW_MS) * plotW;
+  const x = (t: number) => PAD.left + (1 - (now - t) / windowMs) * plotW;
   const y = (v: number) =>
     PAD.top + ((hi - Math.max(lo, Math.min(hi, v))) / (hi - lo || 1)) * plotH;
   const crisp = (v: number) => Math.round(v) + 0.5;
@@ -159,11 +167,12 @@ function draw(
     ctx.fillText(text, PAD.left - 6, y(v));
   }
 
-  // x labels every 2 s, fixed to the window (not to the moving data).
+  // x labels, fixed to the window (not to the moving data).
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
-  const seconds = TRACE_WINDOW_MS / 1000;
-  for (let s = 0; s <= seconds; s += 2) {
+  const seconds = windowMs / 1000;
+  const step = seconds <= 10 ? 2 : seconds <= 30 ? 5 : 10;
+  for (let s = 0; s <= seconds; s += step) {
     const px = PAD.left + (1 - s / seconds) * plotW;
     ctx.fillText(s === 0 ? 'now' : `-${s}s`, px, PAD.top + plotH + 5);
   }
@@ -176,8 +185,10 @@ function draw(
   ctx.textAlign = 'right';
   ctx.fillStyle = c.alert;
   ctx.fillText('▌alert', width - PAD.right, 14);
-  ctx.fillStyle = c.moving;
-  ctx.fillText('▌moving', width - PAD.right - 50, 14);
+  const stripColor = props.strip?.tone === 'alert' ? c.alert : c.moving;
+  const stripLabel = props.strip?.label ?? 'moving';
+  ctx.fillStyle = stripColor;
+  ctx.fillText(`▌${stripLabel}`, width - PAD.right - 50, 14);
 
   if (visible.length === 0) {
     ctx.fillStyle = c.muted;
@@ -193,7 +204,7 @@ function draw(
   ctx.clip();
 
   // "Moving" strip along the top.
-  ctx.fillStyle = c.moving;
+  ctx.fillStyle = stripColor;
   ctx.globalAlpha = 0.55;
   for (let i = 1; i < visible.length; i++) {
     if (!visible[i].moving) continue;
@@ -275,11 +286,23 @@ function draw(
  */
 export function VelocityTrace(props: VelocityTraceProps) {
   const ref = useRef<HTMLCanvasElement | null>(null);
-  // Latest props and when they arrived, read by the animation loop.
-  const latest = useRef<{ props: VelocityTraceProps; at: number } | null>(null);
+  const latest = useRef(props);
+  /**
+   * Estimated (sensor clock − page clock). Updated only when a newer point arrives, and
+   * smoothed, so re-renders for other reasons never move the plot.
+   */
+  const clock = useRef<{ offset: number; lastNow: number } | null>(null);
 
   useEffect(() => {
-    latest.current = { props, at: performance.now() };
+    latest.current = props;
+    const sample = props.now - performance.now();
+    const c = clock.current;
+    if (!c || Math.abs(sample - c.offset) > CLOCK_RESET_MS) {
+      clock.current = { offset: sample, lastNow: props.now };
+    } else if (props.now !== c.lastNow) {
+      c.offset += (sample - c.offset) * CLOCK_SMOOTHING;
+      c.lastNow = props.now;
+    }
   });
 
   useEffect(() => {
@@ -288,18 +311,18 @@ export function VelocityTrace(props: VelocityTraceProps) {
     let colorsAt = 0;
     const tick = (time: number) => {
       const canvas = ref.current;
-      const current = latest.current;
-      if (canvas && current) {
+      const c = clock.current;
+      if (canvas && c) {
         // Re-read theme colours twice a second (cheap, and follows light/dark changes).
         if (!colors || time - colorsAt > 500) {
           colors = palette(canvas);
           colorsAt = time;
         }
-        const elapsed = Math.min(time - current.at, MAX_EXTRAPOLATE_MS);
+        const props = latest.current;
         draw(
           canvas,
-          current.props,
-          current.props.now + elapsed - DISPLAY_DELAY_MS,
+          props,
+          time + c.offset - (props.delayMs ?? DEFAULT_DELAY_MS),
           colors
         );
       }
@@ -315,8 +338,8 @@ export function VelocityTrace(props: VelocityTraceProps) {
       role='img'
       aria-label={
         props.kind === 'velocity'
-          ? 'Doppler velocity over the last 10 seconds, with alert spans'
-          : 'Sound level over the last 10 seconds, with alert spans'
+          ? 'Doppler velocity over time, with alert spans'
+          : 'Sound level over time, with alert spans'
       }
       className={props.className ?? 'h-52 w-full'}
     />
