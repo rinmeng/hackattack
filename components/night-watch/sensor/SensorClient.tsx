@@ -1,0 +1,407 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+
+import { Info, Mic, MicOff, Radio, ShieldCheck } from 'lucide-react';
+
+import { StatTile } from '@/components/night-watch/StatTile';
+import { Text } from '@/components/Text';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Field,
+  FieldDescription,
+  FieldLabel,
+  Input,
+  NativeSelect,
+  NativeSelectOption,
+  Switch,
+} from '@/components/ui';
+import { useToast } from '@/hooks/use-toast';
+import { SONAR_MIN_SNR_DB } from '@/lib/night-watch/constants';
+import {
+  INITIAL_SENSOR_STATE,
+  SensorEngine,
+  type SensorState,
+} from '@/lib/night-watch/sensor/engine';
+import type { NwRole } from '@/lib/types';
+
+const STORAGE_KEY = 'night-watch:sensor';
+
+interface SavedConfig {
+  id: string;
+  name: string;
+  room: string;
+  role: NwRole;
+  token: string;
+  passiveOnly: boolean;
+}
+
+function newDeviceId(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function loadConfig(): SavedConfig {
+  const fallback: SavedConfig = {
+    id: newDeviceId(),
+    name: '',
+    room: '',
+    role: 'interior',
+    token: '',
+    passiveOnly: false,
+  };
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null) return fallback;
+    const get = (k: string) => Reflect.get(parsed, k);
+    const str = (k: string, d: string) =>
+      typeof get(k) === 'string' ? String(get(k)) : d;
+    return {
+      id: str('id', fallback.id) || fallback.id,
+      name: str('name', ''),
+      room: str('room', ''),
+      role: get('role') === 'entrance' ? 'entrance' : 'interior',
+      token: str('token', ''),
+      passiveOnly: get('passiveOnly') === true,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function saveConfig(config: SavedConfig) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+  } catch {
+    // Private mode or storage full: settings just won't persist.
+  }
+}
+
+const STATUS_LABEL: Record<SensorState['status'], string> = {
+  idle: 'Idle',
+  starting: 'Starting…',
+  sweeping: 'Checking sonar (sweeping 18–20.5 kHz)…',
+  calibrating: 'Calibrating: keep still for 3 s…',
+  running: 'Running',
+  stopped: 'Stopped',
+  error: 'Error',
+};
+
+export function SensorClient() {
+  const { toast } = useToast();
+  const [config, setConfig] = useState<SavedConfig | null>(null);
+  const [state, setState] = useState<SensorState>(INITIAL_SENSOR_STATE);
+  const engineRef = useRef<SensorEngine | null>(null);
+
+  // localStorage is only touched after mount, never during render.
+  useEffect(() => {
+    const loaded = loadConfig();
+    saveConfig(loaded);
+    setConfig(loaded);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      engineRef.current?.stop();
+      engineRef.current = null;
+    };
+  }, []);
+
+  // Keep the form in sync when the dashboard has renamed or moved this device.
+  const serverDevice = state.serverDevice;
+  useEffect(() => {
+    if (!serverDevice) return;
+    setConfig((c) => {
+      if (!c) return c;
+      const role: NwRole = serverDevice.role === 'entrance' ? 'entrance' : 'interior';
+      if (
+        c.name === serverDevice.name &&
+        c.room === serverDevice.room &&
+        c.role === role
+      ) {
+        return c;
+      }
+      const next = { ...c, name: serverDevice.name, room: serverDevice.room, role };
+      saveConfig(next);
+      return next;
+    });
+  }, [serverDevice]);
+
+  const update = (patch: Partial<SavedConfig>) => {
+    setConfig((c) => {
+      if (!c) return c;
+      const next = { ...c, ...patch };
+      saveConfig(next);
+      return next;
+    });
+  };
+
+  const running = !['idle', 'stopped', 'error'].includes(state.status);
+
+  const start = async () => {
+    if (!config) return;
+    if (!config.name.trim() || !config.room.trim() || !config.token.trim()) {
+      toast.error('Fill in device name, room and ingest token first.');
+      return;
+    }
+    const engine = new SensorEngine(setState);
+    engineRef.current = engine;
+    await engine.start({ ...config, name: config.name.trim(), room: config.room.trim() });
+  };
+
+  const stop = () => {
+    engineRef.current?.stop();
+    engineRef.current = null;
+  };
+
+  const togglePassive = (passiveOnly: boolean) => {
+    update({ passiveOnly });
+    void engineRef.current?.setPassiveOnly(passiveOnly);
+  };
+
+  const caps = state.capabilities;
+  const frame = state.lastFrame;
+
+  return (
+    <div className='mx-auto flex max-w-5xl flex-col gap-6 px-4 pt-24 pb-12 sm:px-6'>
+      <div className='flex flex-col gap-2'>
+        <Text variant='hd-lg'>Night Watch sensor</Text>
+        <Text variant='muted' size='sm'>
+          Turns this device into a camera-free room sensor. Audio is analysed here and
+          never recorded or sent: only the numbers shown below leave this device.
+        </Text>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Device</CardTitle>
+          <CardDescription>
+            Saved on this device. After the first connection, room and role are managed
+            from the dashboard.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className='grid gap-4 sm:grid-cols-2'>
+          <Field>
+            <FieldLabel htmlFor='nw-name'>Device name</FieldLabel>
+            <Input
+              id='nw-name'
+              placeholder='Old MacBook Air'
+              value={config?.name ?? ''}
+              disabled={!config || running}
+              onChange={(e) => update({ name: e.target.value })}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor='nw-room'>Room</FieldLabel>
+            <Input
+              id='nw-room'
+              placeholder='Living room'
+              value={config?.room ?? ''}
+              disabled={!config || running}
+              onChange={(e) => update({ room: e.target.value })}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor='nw-role'>Role</FieldLabel>
+            <NativeSelect
+              id='nw-role'
+              className='w-full'
+              value={config?.role ?? 'interior'}
+              disabled={!config || running}
+              onChange={(e) =>
+                update({ role: e.target.value === 'entrance' ? 'entrance' : 'interior' })
+              }
+            >
+              <NativeSelectOption value='interior'>Interior room</NativeSelectOption>
+              <NativeSelectOption value='entrance'>Entrance</NativeSelectOption>
+            </NativeSelect>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor='nw-token'>Ingest token</FieldLabel>
+            <Input
+              id='nw-token'
+              type='password'
+              autoComplete='off'
+              placeholder='NIGHT_WATCH_INGEST_TOKEN'
+              value={config?.token ?? ''}
+              disabled={!config || running}
+              onChange={(e) => update({ token: e.target.value })}
+            />
+            <FieldDescription>
+              The value from the server&apos;s .env.local.
+            </FieldDescription>
+          </Field>
+          <Field orientation='horizontal' className='sm:col-span-2'>
+            <Switch
+              id='nw-pets'
+              checked={config?.passiveOnly ?? false}
+              disabled={!config}
+              onCheckedChange={togglePassive}
+            />
+            <FieldLabel htmlFor='nw-pets'>
+              Passive only (pets): no inaudible tone, sound features only
+            </FieldLabel>
+          </Field>
+          <Text variant='caption' size='xs' className='sm:col-span-2'>
+            Device id: <span className='font-mono'>{config?.id ?? '…'}</span>
+          </Text>
+          <div className='flex gap-3 sm:col-span-2'>
+            {running ? (
+              <Button variant='destructive' onClick={stop}>
+                <MicOff /> Stop
+              </Button>
+            ) : (
+              <Button onClick={() => void start()} disabled={!config}>
+                <Mic /> Start sensor
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {state.lastError && (
+        <Alert variant='destructive'>
+          <Info />
+          <AlertTitle>Last error</AlertTitle>
+          <AlertDescription>{state.lastError}</AlertDescription>
+        </Alert>
+      )}
+
+      {caps?.reason && (
+        <Alert>
+          <Radio />
+          <AlertTitle>Passive only</AlertTitle>
+          <AlertDescription>{caps.reason}</AlertDescription>
+        </Alert>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle className='flex items-center gap-2'>
+            Status
+            <Badge variant={state.status === 'running' ? 'default' : 'outline'}>
+              {STATUS_LABEL[state.status]}
+            </Badge>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className='grid grid-cols-2 gap-3 md:grid-cols-4'>
+          <StatTile
+            label='Mode'
+            value={state.mode === 'sonar' ? 'Sonar + passive' : 'Passive only'}
+            hint={
+              caps?.toneHz ? `Tone ${caps.toneHz} Hz, SNR ${caps.snrDb} dB` : undefined
+            }
+          />
+          <StatTile
+            label='Sample rate'
+            value={state.sampleRate ? `${state.sampleRate} Hz` : '—'}
+            hint={
+              caps
+                ? caps.processingOff
+                  ? 'Mic processing off'
+                  : 'Mic processing ON'
+                : undefined
+            }
+          />
+          <StatTile
+            label='Frames sent'
+            value={state.framesSent}
+            hint={`${state.batchesSent} batches, ${state.buffered} buffered`}
+          />
+          <StatTile
+            label='Screen wake lock'
+            value={state.wakeLock ? 'Held' : 'Not held'}
+            hint={`Dropped: ${state.droppedFrames} frames`}
+          />
+          <StatTile label='Level' value={frame ? `${frame.rms} dB` : '—'} />
+          <StatTile
+            label='Bands (low / mid / high)'
+            value={frame ? `${frame.low} / ${frame.mid} / ${frame.high}` : '—'}
+          />
+          <StatTile label='Flux' value={frame ? frame.flux : '—'} />
+          <StatTile
+            label='Motion (shifted bins)'
+            value={frame ? frame.motion : '—'}
+            hint={state.mode === 'sonar' ? 'Doppler of the tone echo' : 'Needs sonar'}
+          />
+        </CardContent>
+      </Card>
+
+      {state.sweep.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Sonar sweep</CardTitle>
+            <CardDescription>
+              Peak SNR per tone. A tone needs at least {SONAR_MIN_SNR_DB} dB.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className='flex flex-wrap gap-2'>
+            {state.sweep.map((s) => (
+              <Badge
+                key={s.hz}
+                variant={s.snrDb >= SONAR_MIN_SNR_DB ? 'default' : 'outline'}
+              >
+                {(s.hz / 1000).toFixed(2)} kHz: {s.snrDb} dB
+              </Badge>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle className='flex items-center gap-2'>
+            <ShieldCheck className='size-4' /> Exactly what this device sends
+          </CardTitle>
+          <CardDescription>
+            The body of the last POST to /api/night-watch/ingest, byte for byte.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <pre
+            className='max-h-80 overflow-auto bg-muted p-3 font-mono text-xs break-all
+              whitespace-pre-wrap'
+          >
+            {state.lastPayload ?? 'Nothing sent yet.'}
+          </pre>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Tips</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ul className='list-disc space-y-1 pl-5 text-sm'>
+            <li>Keep the device plugged in; sonar and the screen run all night.</li>
+            <li>
+              Keep a laptop lid open: MacBook microphones are hardware-disconnected when
+              it closes.
+            </li>
+            <li>
+              Keep this tab in the foreground. Background tabs are throttled and may stop
+              sending.
+            </li>
+            <li>On iPhone: Settings → Display &amp; Brightness → Auto-Lock → Never.</li>
+            <li>
+              Sonar works in Chrome on a MacBook. Safari and iOS browsers filter the tone
+              out, so they run passive only.
+            </li>
+          </ul>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

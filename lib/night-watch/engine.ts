@@ -25,6 +25,7 @@ import {
 } from './baseline';
 import {
   AGREEMENT_WINDOW_MS,
+  ARRIVAL_WINDOW_MS,
   CACHE_TTL_MS,
   COLD_START_NIGHTS,
   ENTRANCE_LOOKBACK_MS,
@@ -37,6 +38,8 @@ import {
   Z_THRESHOLD,
 } from './constants';
 import {
+  CONTEXT_DOWNGRADE,
+  CONTEXT_UPGRADE,
   fuse,
   initialStatus,
   isTier,
@@ -406,10 +409,27 @@ function pickRule(
   );
 }
 
-function inContext(contexts: readonly NwContextRow[], ms: number): boolean {
-  return contexts.some(
-    (c) => Date.parse(c.starts_at) <= ms && ms <= Date.parse(c.ends_at)
-  );
+/** Start of the earliest arrival/late window covering `ms`, or null. */
+function contextStart(contexts: readonly NwContextRow[], ms: number): number | null {
+  let start: number | null = null;
+  for (const c of contexts) {
+    const a = Date.parse(c.starts_at);
+    if (a <= ms && ms <= Date.parse(c.ends_at))
+      start = start === null ? a : Math.min(start, a);
+  }
+  return start;
+}
+
+interface EventContext {
+  arrival: boolean;
+  entranceFirst: boolean;
+}
+
+/** Context decided at an event's first second, recovered from its stored note. */
+function contextFromNote(e: NwEventRow): EventContext | null {
+  if (e.context === CONTEXT_DOWNGRADE) return { arrival: true, entranceFirst: true };
+  if (e.context === CONTEXT_UPGRADE) return { arrival: false, entranceFirst: false };
+  return null;
 }
 
 /** Turns scored seconds into events (new or merged into the device's open event). */
@@ -422,7 +442,7 @@ async function detect(
 
   const first = candidates[0].ms;
   const last = candidates[candidates.length - 1].ms;
-  const lookback = Math.max(ENTRANCE_LOOKBACK_MS, AGREEMENT_WINDOW_MS);
+  const lookback = Math.max(ENTRANCE_LOOKBACK_MS, ARRIVAL_WINDOW_MS, AGREEMENT_WINDOW_MS);
   const [devices, rules, contexts, hits, recent] = await Promise.all([
     store.listDevices(),
     store.listRules(),
@@ -446,7 +466,22 @@ async function detect(
     .filter((h) => roleOf.get(h.id) === 'entrance')
     .map((h) => h.ms);
 
+  const contextAt = (ms: number): EventContext => {
+    const win = contextStart(contexts, ms);
+    if (input.role === 'entrance') return { arrival: win !== null, entranceFirst: true };
+    // Inside an arrival window, entrance activity any time since the window opened
+    // (at most 15 minutes back) counts; otherwise only the previous 60 s.
+    const since =
+      win === null
+        ? ms - ENTRANCE_LOOKBACK_MS
+        : Math.max(ms - ARRIVAL_WINDOW_MS, Math.min(win, ms - ENTRANCE_LOOKBACK_MS));
+    const fired = lowerBound(entranceMs, ms) - lowerBound(entranceMs, since) > 0;
+    return { arrival: win !== null, entranceFirst: fired };
+  };
+
   let open: NwEventRow | null = recent[0] ?? null;
+  // Context is decided when an event starts; merged seconds inherit it.
+  let openContext: EventContext | null = open ? contextFromNote(open) : null;
   let dirty = false;
   let created = 0;
   let alerted = false;
@@ -482,10 +517,8 @@ async function detect(
     const lo = lowerBound(otherMs, r.ms - AGREEMENT_WINDOW_MS);
     const hi = lowerBound(otherMs, r.ms + AGREEMENT_WINDOW_MS + 1);
     const agreeing = [...new Set(others.slice(lo, hi).map((h) => h.id))];
-    const entranceFirst =
-      input.role === 'entrance' ||
-      lowerBound(entranceMs, r.ms) - lowerBound(entranceMs, r.ms - ENTRANCE_LOOKBACK_MS) >
-        0;
+    const merging = isOpen(open, r.ms);
+    const ctx = (merging ? openContext : null) ?? contextAt(r.ms);
 
     const result = fuse({
       role: input.role,
@@ -495,14 +528,15 @@ async function detect(
       coldStart: input.model === null || input.model.cold,
       rule: pickRule(rules, input.room, r.ms),
       agreeing,
-      arrivalWindow: inContext(contexts, r.ms),
-      entranceFirst,
+      arrivalWindow: ctx.arrival,
+      entranceFirst: ctx.entranceFirst,
       hasEntranceDevice,
     });
     if (!result) continue;
     if (result.tier !== 'log') alerted = true;
 
-    if (isOpen(open, r.ms)) {
+    if (merging && open) {
+      openContext = ctx;
       open.last_ts = toIso(r.ms);
       open.z_passive = round(Math.max(open.z_passive ?? 0, r.zp), 3);
       open.z_motion = round(Math.max(open.z_motion ?? 0, r.zm), 3);
@@ -522,6 +556,7 @@ async function detect(
     }
 
     await flush();
+    openContext = ctx;
     open = await store.insertEvent({
       device_id: input.deviceId,
       ts: toIso(r.ms),

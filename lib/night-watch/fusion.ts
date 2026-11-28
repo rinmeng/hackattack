@@ -7,6 +7,11 @@ import { dayOfWeek, minuteOfDay } from './time';
 
 const TIERS: readonly NwTier[] = ['log', 'notify', 'escalate'];
 
+/** Context notes stored on events. */
+export const CONTEXT_DOWNGRADE = 'arrival window, entrance first: one tier down';
+export const CONTEXT_UPGRADE =
+  'interior activity with no entrance activity first: one tier up';
+
 export function tierRank(t: NwTier): number {
   return TIERS.indexOf(t);
 }
@@ -66,7 +71,10 @@ export interface FusionInput {
   agreeing: string[];
   /** Inside an arrival or coming-home-late window. */
   arrivalWindow: boolean;
-  /** This is the entrance device, or an entrance device hit in the previous 60 s. */
+  /**
+   * This is the entrance device, or an entrance device hit in the previous 60 s (inside
+   * an arrival window: any time since the window opened).
+   */
   entranceFirst: boolean;
   /** At least one entrance device is registered. */
   hasEntranceDevice: boolean;
@@ -131,7 +139,7 @@ export function fuse(input: FusionInput): FusionResult | null {
 
   if (input.arrivalWindow && input.entranceFirst) {
     tier = shift(tier, -1);
-    context = 'arrival window, entrance first: one tier down';
+    context = CONTEXT_DOWNGRADE;
   } else if (
     input.role === 'interior' &&
     input.hasEntranceDevice &&
@@ -139,7 +147,7 @@ export function fuse(input: FusionInput): FusionResult | null {
     (input.dead || ruleActive)
   ) {
     tier = shift(tier, 1);
-    context = 'interior activity with no entrance activity first: one tier up';
+    context = CONTEXT_UPGRADE;
   }
 
   let ruleText: string | null = null;

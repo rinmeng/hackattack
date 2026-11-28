@@ -1,0 +1,525 @@
+// Browser sensor engine. Created from a click handler (it starts an AudioContext), never
+// at module level or during render. Computes numbers locally; never records or sends
+// audio.
+
+import type {
+  NwCapabilities,
+  NwFrame,
+  NwIngestPayload,
+  NwMode,
+  NwRole,
+} from '@/lib/types';
+
+import {
+  FRAME_INTERVAL_MS,
+  INGEST_TOKEN_HEADER,
+  OFFLINE_BUFFER_MS,
+  PASSIVE_FFT_SIZE,
+  POST_INTERVAL_MS,
+  RETRY_BASE_MS,
+  RETRY_MAX_MS,
+  SONAR_CALIBRATION_MS,
+  SONAR_FFT_SIZE,
+  SONAR_MIN_SNR_DB,
+  SONAR_SETTLE_MS,
+  SONAR_SWEEP_END_HZ,
+  SONAR_SWEEP_START_HZ,
+  SONAR_SWEEP_STEP_HZ,
+  SONAR_TONE_GAIN,
+} from '../constants';
+import { median, round } from '../stats';
+import { passiveFeatures } from './features';
+import { binOf, motionScore, toneBandwidth, toneSnr, type Bandwidth } from './sonar';
+
+export type SensorStatus =
+  'idle' | 'starting' | 'sweeping' | 'calibrating' | 'running' | 'stopped' | 'error';
+
+export interface SensorConfig {
+  id: string;
+  name: string;
+  room: string;
+  role: NwRole;
+  token: string;
+  passiveOnly: boolean;
+}
+
+export interface SensorState {
+  status: SensorStatus;
+  mode: NwMode;
+  capabilities: NwCapabilities | null;
+  sampleRate: number | null;
+  sweep: { hz: number; snrDb: number }[];
+  lastFrame: NwFrame | null;
+  lastPayload: string | null;
+  framesSent: number;
+  batchesSent: number;
+  buffered: number;
+  droppedBatches: number;
+  droppedFrames: number;
+  lastError: string | null;
+  lastOkAt: number | null;
+  wakeLock: boolean;
+  serverDevice: { name: string; room: string; role: string } | null;
+}
+
+export const INITIAL_SENSOR_STATE: SensorState = {
+  status: 'idle',
+  mode: 'passive',
+  capabilities: null,
+  sampleRate: null,
+  sweep: [],
+  lastFrame: null,
+  lastPayload: null,
+  framesSent: 0,
+  batchesSent: 0,
+  buffered: 0,
+  droppedBatches: 0,
+  droppedFrames: 0,
+  lastError: null,
+  lastOkAt: null,
+  wakeLock: false,
+  serverDevice: null,
+};
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+const parseServerDevice = (value: unknown): SensorState['serverDevice'] => {
+  if (typeof value !== 'object' || value === null) return null;
+  const name = Reflect.get(value, 'name');
+  const room = Reflect.get(value, 'room');
+  const role = Reflect.get(value, 'role');
+  return typeof name === 'string' && typeof room === 'string' && typeof role === 'string'
+    ? { name, room, role }
+    : null;
+};
+
+export class SensorEngine {
+  private state: SensorState = { ...INITIAL_SENSOR_STATE };
+  private config: SensorConfig | null = null;
+  private ctx: AudioContext | null = null;
+  private stream: MediaStream | null = null;
+  private passive: AnalyserNode | null = null;
+  private sonar: AnalyserNode | null = null;
+  private osc: OscillatorNode | null = null;
+  private gain: GainNode | null = null;
+  private wakeLock: WakeLockSentinel | null = null;
+  private frameTimer: ReturnType<typeof setInterval> | null = null;
+  private postTimer: ReturnType<typeof setInterval> | null = null;
+  private prevMag: Float32Array | null = null;
+  private passiveBuf: Float32Array<ArrayBuffer> | null = null;
+  private sonarBuf: Float32Array<ArrayBuffer> | null = null;
+  private toneHz: number | null = null;
+  private calibration: Bandwidth = { left: 0, right: 0 };
+  private calibrating = false;
+  private frames: NwFrame[] = [];
+  private posting = false;
+  private failures = 0;
+  private nextAttemptAt = 0;
+  private startedAt = 0;
+  private stopped = false;
+
+  constructor(private readonly onState: (state: SensorState) => void) {}
+
+  private emit(patch: Partial<SensorState>) {
+    this.state = { ...this.state, ...patch };
+    this.onState(this.state);
+  }
+
+  async start(config: SensorConfig): Promise<void> {
+    this.config = config;
+    this.stopped = false;
+    this.startedAt = Date.now();
+    this.emit({ ...INITIAL_SENSOR_STATE, status: 'starting' });
+    try {
+      if (typeof AudioContext === 'undefined') {
+        throw new Error('This browser has no Web Audio support.');
+      }
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error(
+          'Microphone access needs HTTPS (or localhost). Open this page over https://.'
+        );
+      }
+      // Must be created from the Start click so the browser lets audio run.
+      this.ctx = new AudioContext();
+      await this.ctx.resume();
+      this.stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+          channelCount: 1,
+        },
+      });
+      const settings = this.stream.getAudioTracks()[0]?.getSettings() ?? {};
+      const processingOff =
+        settings.echoCancellation !== true &&
+        settings.noiseSuppression !== true &&
+        settings.autoGainControl !== true;
+
+      const source = this.ctx.createMediaStreamSource(this.stream);
+      this.passive = this.ctx.createAnalyser();
+      this.passive.fftSize = PASSIVE_FFT_SIZE;
+      this.passive.smoothingTimeConstant = 0;
+      this.sonar = this.ctx.createAnalyser();
+      this.sonar.fftSize = SONAR_FFT_SIZE;
+      this.sonar.smoothingTimeConstant = 0;
+      source.connect(this.passive);
+      source.connect(this.sonar);
+      this.passiveBuf = new Float32Array(this.passive.frequencyBinCount);
+      this.sonarBuf = new Float32Array(this.sonar.frequencyBinCount);
+
+      const sampleRate = this.ctx.sampleRate;
+      this.emit({
+        sampleRate,
+        capabilities: {
+          sonar: false,
+          toneHz: null,
+          snrDb: null,
+          sampleRate,
+          reason: config.passiveOnly ? 'Passive only (pets) is on.' : null,
+          processingOff,
+        },
+      });
+
+      await this.requestWakeLock();
+      document.addEventListener('visibilitychange', this.onVisibility);
+
+      // Frames start right away; sonar joins after the sweep and calibration.
+      this.frameTimer = setInterval(() => this.tick(), FRAME_INTERVAL_MS);
+      this.postTimer = setInterval(() => void this.flush(), POST_INTERVAL_MS);
+
+      if (!config.passiveOnly) await this.enableSonar();
+      if (!this.stopped) this.emit({ status: 'running' });
+    } catch (error) {
+      this.emit({
+        status: 'error',
+        lastError: error instanceof Error ? error.message : 'Could not start the sensor.',
+      });
+      this.teardown();
+    }
+  }
+
+  stop(): void {
+    this.stopped = true;
+    this.teardown();
+    this.emit({ status: 'stopped', wakeLock: false });
+  }
+
+  async setPassiveOnly(passiveOnly: boolean): Promise<void> {
+    if (!this.config) return;
+    this.config = { ...this.config, passiveOnly };
+    if (!this.ctx) return;
+    if (passiveOnly) {
+      this.stopTone();
+      this.emit({
+        mode: 'passive',
+        capabilities: this.state.capabilities
+          ? { ...this.state.capabilities, reason: 'Passive only (pets) is on.' }
+          : null,
+      });
+    } else {
+      await this.enableSonar();
+      if (!this.stopped) this.emit({ status: 'running' });
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Sonar
+  // -------------------------------------------------------------------------
+
+  private startTone(hz: number) {
+    if (!this.ctx) return;
+    if (!this.osc) {
+      this.osc = this.ctx.createOscillator();
+      this.gain = this.ctx.createGain();
+      this.gain.gain.value = SONAR_TONE_GAIN;
+      this.osc.connect(this.gain);
+      this.gain.connect(this.ctx.destination);
+      this.osc.start();
+    }
+    this.osc.frequency.setValueAtTime(hz, this.ctx.currentTime);
+  }
+
+  private stopTone() {
+    try {
+      this.osc?.stop();
+    } catch {
+      // Already stopped.
+    }
+    this.osc?.disconnect();
+    this.gain?.disconnect();
+    this.osc = null;
+    this.gain = null;
+    this.toneHz = null;
+  }
+
+  private readSonar(): Float32Array<ArrayBuffer> | null {
+    if (!this.sonar || !this.sonarBuf) return null;
+    this.sonar.getFloatFrequencyData(this.sonarBuf);
+    return this.sonarBuf;
+  }
+
+  /**
+   * Capability check: sweep 18–20.5 kHz in 250 Hz steps and keep the tone with the best
+   * peak SNR, if it reaches 20 dB. Safari and iOS filter these frequencies out, so they
+   * fail here at runtime and fall back to passive listening.
+   */
+  private async enableSonar() {
+    const ctx = this.ctx;
+    const caps = this.state.capabilities;
+    if (!ctx || !caps) return;
+    const nyquist = ctx.sampleRate / 2;
+    if (nyquist <= SONAR_SWEEP_END_HZ) {
+      this.emit({
+        mode: 'passive',
+        capabilities: {
+          ...caps,
+          sonar: false,
+          reason: `Sample rate ${ctx.sampleRate} Hz is too low for an ${SONAR_SWEEP_START_HZ / 1000}–${SONAR_SWEEP_END_HZ / 1000} kHz tone.`,
+        },
+      });
+      return;
+    }
+
+    this.emit({ status: 'sweeping', sweep: [] });
+    const results: { hz: number; snrDb: number }[] = [];
+    for (
+      let hz = SONAR_SWEEP_START_HZ;
+      hz <= SONAR_SWEEP_END_HZ;
+      hz += SONAR_SWEEP_STEP_HZ
+    ) {
+      if (this.stopped) return;
+      this.startTone(hz);
+      await sleep(SONAR_SETTLE_MS);
+      const reads: number[] = [];
+      for (let i = 0; i < 3; i++) {
+        const buf = this.readSonar();
+        if (buf)
+          reads.push(toneSnr(buf, binOf(hz, ctx.sampleRate, SONAR_FFT_SIZE)).snrDb);
+        await sleep(50);
+      }
+      results.push({ hz, snrDb: round(median(reads), 1) });
+      this.emit({ sweep: [...results] });
+    }
+
+    const best = results.reduce<{ hz: number; snrDb: number } | null>(
+      (a, b) => (!a || b.snrDb > a.snrDb ? b : a),
+      null
+    );
+    if (!best || best.snrDb < SONAR_MIN_SNR_DB) {
+      this.stopTone();
+      const why = caps.processingOff
+        ? 'the browser or microphone filters out high frequencies (Safari and every iOS browser do)'
+        : 'the browser kept echo cancellation / noise suppression on, which removes the tone';
+      this.emit({
+        mode: 'passive',
+        capabilities: {
+          ...caps,
+          sonar: false,
+          snrDb: best?.snrDb ?? null,
+          reason: `No tone from 18 to 20.5 kHz came back at least ${SONAR_MIN_SNR_DB} dB above noise (best ${best?.snrDb ?? 0} dB): ${why}. Running passive only.`,
+        },
+      });
+      return;
+    }
+
+    // Still calibration: measure the tone's own bandwidth for 3 s.
+    this.startTone(best.hz);
+    this.toneHz = best.hz;
+    this.emit({ status: 'calibrating' });
+    this.calibrating = true;
+    const lefts: number[] = [];
+    const rights: number[] = [];
+    const until = Date.now() + SONAR_CALIBRATION_MS;
+    while (Date.now() < until && !this.stopped) {
+      const buf = this.readSonar();
+      if (buf) {
+        const bw = toneBandwidth(buf, binOf(best.hz, ctx.sampleRate, SONAR_FFT_SIZE));
+        lefts.push(bw.left);
+        rights.push(bw.right);
+      }
+      await sleep(FRAME_INTERVAL_MS);
+    }
+    this.calibration = { left: median(lefts), right: median(rights) };
+    this.calibrating = false;
+    this.emit({
+      mode: 'sonar',
+      capabilities: {
+        ...caps,
+        sonar: true,
+        toneHz: best.hz,
+        snrDb: best.snrDb,
+        reason: null,
+      },
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Frames and posting
+  // -------------------------------------------------------------------------
+
+  private tick() {
+    const ctx = this.ctx;
+    if (!ctx || !this.passive || !this.passiveBuf) return;
+    this.passive.getFloatFrequencyData(this.passiveBuf);
+    const { features, mag } = passiveFeatures(
+      this.passiveBuf,
+      this.prevMag,
+      ctx.sampleRate,
+      PASSIVE_FFT_SIZE
+    );
+    this.prevMag = mag;
+
+    let motion = 0;
+    if (this.toneHz !== null && !this.calibrating && this.state.mode === 'sonar') {
+      const buf = this.readSonar();
+      if (buf) {
+        const bw = toneBandwidth(buf, binOf(this.toneHz, ctx.sampleRate, SONAR_FFT_SIZE));
+        motion = motionScore(bw, this.calibration);
+      }
+    }
+
+    const frame: NwFrame = {
+      t: Date.now(),
+      rms: round(features.rms, 2),
+      low: round(features.low, 2),
+      mid: round(features.mid, 2),
+      high: round(features.high, 2),
+      flux: round(features.flux, 4),
+      motion: round(motion, 1),
+    };
+    this.frames.push(frame);
+
+    // Keep at most 60 s while offline.
+    const cutoff = Date.now() - OFFLINE_BUFFER_MS;
+    let drop = 0;
+    while (drop < this.frames.length && this.frames[drop].t < cutoff) drop++;
+    if (drop > 0) {
+      this.frames.splice(0, drop);
+      this.emit({
+        droppedFrames: this.state.droppedFrames + drop,
+        droppedBatches:
+          this.state.droppedBatches +
+          Math.ceil(drop / (POST_INTERVAL_MS / FRAME_INTERVAL_MS)),
+      });
+    }
+    this.emit({ lastFrame: frame, buffered: this.frames.length });
+  }
+
+  /** Sends whole seconds only, so each second's frames arrive in one batch. */
+  private async flush() {
+    const config = this.config;
+    if (!config || this.posting || Date.now() < this.nextAttemptAt) return;
+    const currentSecond = Math.floor(Date.now() / 1000);
+    const ready = this.frames.filter((f) => Math.floor(f.t / 1000) < currentSecond);
+    if (ready.length === 0) return;
+
+    const payload: NwIngestPayload = {
+      device: {
+        id: config.id,
+        name: config.name,
+        room: config.room,
+        role: config.role,
+        ...(this.state.capabilities ? { capabilities: this.state.capabilities } : {}),
+        health: {
+          framesSent: this.state.framesSent,
+          droppedBatches: this.state.droppedBatches,
+          droppedFrames: this.state.droppedFrames,
+          startedAt: this.startedAt,
+          wakeLock: this.state.wakeLock,
+        },
+      },
+      mode: this.state.mode,
+      frames: ready,
+    };
+    const body = JSON.stringify(payload);
+    this.posting = true;
+    this.emit({ lastPayload: body });
+    try {
+      const res = await fetch('/api/night-watch/ingest', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          [INGEST_TOKEN_HEADER]: config.token,
+        },
+        body,
+      });
+      const json: unknown = await res.json().catch(() => null);
+      if (!res.ok) {
+        const msg =
+          typeof json === 'object' &&
+          json !== null &&
+          typeof Reflect.get(json, 'error') === 'string'
+            ? String(Reflect.get(json, 'error'))
+            : `HTTP ${res.status}`;
+        throw new Error(msg);
+      }
+      const lastT = ready[ready.length - 1].t;
+      this.frames = this.frames.filter((f) => f.t > lastT);
+      this.failures = 0;
+      this.nextAttemptAt = 0;
+      this.emit({
+        framesSent: this.state.framesSent + ready.length,
+        batchesSent: this.state.batchesSent + 1,
+        buffered: this.frames.length,
+        lastOkAt: Date.now(),
+        lastError: null,
+        serverDevice:
+          typeof json === 'object' && json !== null
+            ? parseServerDevice(Reflect.get(json, 'device'))
+            : null,
+      });
+    } catch (error) {
+      this.failures++;
+      const delay = Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** (this.failures - 1));
+      this.nextAttemptAt = Date.now() + delay;
+      this.emit({
+        lastError: `${error instanceof Error ? error.message : 'Send failed'} (retrying in ${Math.round(delay / 1000)} s)`,
+      });
+    } finally {
+      this.posting = false;
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Wake lock and cleanup
+  // -------------------------------------------------------------------------
+
+  private async requestWakeLock() {
+    if (!('wakeLock' in navigator)) {
+      this.emit({ wakeLock: false });
+      return;
+    }
+    try {
+      this.wakeLock = await navigator.wakeLock.request('screen');
+      this.emit({ wakeLock: true });
+      this.wakeLock.addEventListener('release', () => this.emit({ wakeLock: false }));
+    } catch {
+      this.emit({ wakeLock: false });
+    }
+  }
+
+  private onVisibility = () => {
+    if (document.visibilityState === 'visible' && !this.stopped && !this.state.wakeLock) {
+      void this.requestWakeLock();
+    }
+  };
+
+  private teardown() {
+    if (this.frameTimer) clearInterval(this.frameTimer);
+    if (this.postTimer) clearInterval(this.postTimer);
+    this.frameTimer = null;
+    this.postTimer = null;
+    document.removeEventListener('visibilitychange', this.onVisibility);
+    this.stopTone();
+    this.stream?.getTracks().forEach((t) => t.stop());
+    this.stream = null;
+    void this.wakeLock?.release().catch(() => undefined);
+    this.wakeLock = null;
+    void this.ctx?.close().catch(() => undefined);
+    this.ctx = null;
+    this.passive = null;
+    this.sonar = null;
+    this.prevMag = null;
+  }
+}
