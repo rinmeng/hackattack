@@ -371,6 +371,7 @@ export function SensorClient() {
           mode={state.mode}
           history={state.history}
           alertTimes={state.alertTimes}
+          echo={state.echo}
         />
       )}
 

@@ -93,9 +93,9 @@ export const MAD_FLOOR: Record<NwFeature, number> = {
   rms_peak: 1.5,
   band_mid: 1.5,
   flux: 0.02,
-  // motion = gated sonar frames per 100 ms (0 when still); z 4 ≈ 3 frames, i.e. about
-  // 220 ms of sustained, noise-free, one-direction motion.
-  motion: 0.5,
+  // motion = sustained sonar checks per 100 ms (0 when still); z 4 ≈ 2 checks, i.e.
+  // about 160 ms of noise-free motion.
+  motion: 0.3,
 };
 /**
  * Background-noise scan at the start of each sensor session. Keep the room quiet;

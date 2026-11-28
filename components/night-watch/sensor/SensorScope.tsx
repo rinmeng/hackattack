@@ -11,6 +11,11 @@ import {
   CardTitle,
 } from '@/components/ui';
 import { VelocityTrace } from '@/components/night-watch/VelocityTrace';
+import {
+  GUARD_NOISE_Z,
+  PROXIMITY_Z,
+  SUSTAIN_FRAMES,
+} from '@/lib/night-watch/sensor/detector';
 import type { NwFrame, NwLiveFrame, NwMode, NwSonarScope } from '@/lib/types';
 
 interface SensorScopeProps {
@@ -19,6 +24,7 @@ interface SensorScopeProps {
   mode: NwMode;
   history: NwLiveFrame[];
   alertTimes: number[];
+  echo: { z: number; guardZ: number; calibrating: boolean } | null;
 }
 
 /** Theme colours, read when drawing (never during render). */
@@ -138,6 +144,7 @@ export function SensorScope({
   mode,
   history,
   alertTimes,
+  echo,
 }: SensorScopeProps) {
   const spectrumRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -185,6 +192,13 @@ export function SensorScope({
                   ? 'Still'
                   : `${frame.motion > 0 ? 'Moving' : 'Echo'} ${direction}, about ${speed.toFixed(2)} m/s`}
             </Text>
+            {echo && (
+              <Text variant='muted' size='xs' className='tabular-nums'>
+                {echo.calibrating
+                  ? 'Re-measuring the still sonar baseline: keep still…'
+                  : `Echo z ${echo.z.toFixed(1)} (moving needs ${PROXIMITY_Z}+ for ${SUSTAIN_FRAMES} checks in a row) · noise z ${echo.guardZ.toFixed(1)} (ignored above ${GUARD_NOISE_Z})`}
+              </Text>
+            )}
           </>
         )}
         <VelocityTrace

@@ -75,6 +75,8 @@ export interface SensorState {
   history: NwLiveFrame[];
   /** End of the current background scan, as the server reports it (also after a rescan). */
   scanUntil: number | null;
+  /** Detector readout for the last 100 ms (local only): strongest echo z, guard z, run. */
+  echo: { z: number; guardZ: number; calibrating: boolean } | null;
   wakeLock: boolean;
   serverDevice: { name: string; room: string; role: string } | null;
 }
@@ -99,6 +101,7 @@ export const INITIAL_SENSOR_STATE: SensorState = {
   alertTimes: [],
   history: [],
   scanUntil: null,
+  echo: null,
   wakeLock: false,
   serverDevice: null,
 };
@@ -136,7 +139,7 @@ export class SensorEngine {
   private detector: SonarDetector | null = null;
   private sonarTimer: ReturnType<typeof setInterval> | null = null;
   /** Gated sonar results since the last 100 ms frame. */
-  private acc = { moving: 0, noise: 0, velocity: 0 };
+  private acc = { moving: 0, noise: 0, velocity: 0, z: 0, guardZ: 0 };
   private frames: NwFrame[] = [];
   private liveQueue: NwLiveFrame[] = [];
   private liveTimer: ReturnType<typeof setInterval> | null = null;
@@ -384,7 +387,7 @@ export class SensorEngine {
     };
     this.detector = new SonarDetector(best.hz, ctx.sampleRate / SONAR_FFT_SIZE);
     this.detector.calibrate(samples, Date.now());
-    this.acc = { moving: 0, noise: 0, velocity: 0 };
+    this.acc = { moving: 0, noise: 0, velocity: 0, z: 0, guardZ: 0 };
     if (this.sonarTimer) clearInterval(this.sonarTimer);
     this.sonarTimer = setInterval(() => this.sonarTick(), SONAR_TICK_MS);
     this.calibrating = false;
@@ -417,6 +420,8 @@ export class SensorEngine {
     );
     if (r.moving) this.acc.moving++;
     if (r.noise) this.acc.noise++;
+    this.acc.z = Math.max(this.acc.z, r.z);
+    this.acc.guardZ = Math.max(this.acc.guardZ, r.guardZ);
     if (Math.abs(r.velocity) > Math.abs(this.acc.velocity))
       this.acc.velocity = r.velocity;
   }
@@ -436,6 +441,7 @@ export class SensorEngine {
     let motion = 0;
     let velocity = 0;
     let noise = 0;
+    let echo: SensorState['echo'] = null;
     let scope: NwSonarScope | null = null;
     if (this.toneHz !== null && !this.calibrating && this.state.mode === 'sonar') {
       const buf = this.readSonar();
@@ -447,7 +453,12 @@ export class SensorEngine {
         motion = this.acc.moving;
         velocity = this.acc.velocity;
         noise = this.acc.noise;
-        this.acc = { moving: 0, noise: 0, velocity: 0 };
+        echo = {
+          z: this.acc.z,
+          guardZ: this.acc.guardZ,
+          calibrating: this.detector?.calibrating ?? false,
+        };
+        this.acc = { moving: 0, noise: 0, velocity: 0, z: 0, guardZ: 0 };
         const { db, center } = spectrumAround(buf, toneBin, SONAR_SCOPE_BINS);
         scope = {
           db,
@@ -506,7 +517,13 @@ export class SensorEngine {
     const history = [...this.state.history, live].filter(
       (f) => frame.t - f.t <= TRACE_WINDOW_MS
     );
-    this.emit({ lastFrame: frame, buffered: this.frames.length, scope, history });
+    this.emit({
+      lastFrame: frame,
+      buffered: this.frames.length,
+      scope,
+      history,
+      echo,
+    });
   }
 
   /** Sends whole seconds only, so each second's frames arrive in one batch. */
