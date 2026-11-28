@@ -8,6 +8,7 @@ import type {
   NwIngestPayload,
   NwMode,
   NwRole,
+  NwSonarScope,
 } from '@/lib/types';
 
 import {
@@ -21,6 +22,7 @@ import {
   SONAR_CALIBRATION_MS,
   SONAR_FFT_SIZE,
   SONAR_MIN_SNR_DB,
+  SONAR_SCOPE_BINS,
   SONAR_SETTLE_MS,
   SONAR_SWEEP_END_HZ,
   SONAR_SWEEP_START_HZ,
@@ -29,7 +31,14 @@ import {
 } from '../constants';
 import { median, round } from '../stats';
 import { passiveFeatures } from './features';
-import { binOf, motionScore, toneBandwidth, toneSnr, type Bandwidth } from './sonar';
+import {
+  binOf,
+  motionScore,
+  spectrumAround,
+  toneBandwidth,
+  toneSnr,
+  type Bandwidth,
+} from './sonar';
 
 export type SensorStatus =
   'idle' | 'starting' | 'sweeping' | 'calibrating' | 'running' | 'stopped' | 'error';
@@ -60,6 +69,8 @@ export interface SensorState {
   lastOkAt: number | null;
   /** Epoch ms this sensor session started (instant mode scans the noise from here). */
   startedAt: number | null;
+  /** Live sonar view (local only, never sent). Null when not running sonar. */
+  scope: NwSonarScope | null;
   wakeLock: boolean;
   serverDevice: { name: string; room: string; role: string } | null;
 }
@@ -80,6 +91,7 @@ export const INITIAL_SENSOR_STATE: SensorState = {
   lastError: null,
   lastOkAt: null,
   startedAt: null,
+  scope: null,
   wakeLock: false,
   serverDevice: null,
 };
@@ -374,11 +386,24 @@ export class SensorEngine {
     this.prevMag = mag;
 
     let motion = 0;
+    let scope: NwSonarScope | null = null;
     if (this.toneHz !== null && !this.calibrating && this.state.mode === 'sonar') {
       const buf = this.readSonar();
       if (buf) {
-        const bw = toneBandwidth(buf, binOf(this.toneHz, ctx.sampleRate, SONAR_FFT_SIZE));
+        const toneBin = binOf(this.toneHz, ctx.sampleRate, SONAR_FFT_SIZE);
+        const bw = toneBandwidth(buf, toneBin);
         motion = motionScore(bw, this.calibration);
+        const { db, center } = spectrumAround(buf, toneBin, SONAR_SCOPE_BINS);
+        scope = {
+          db,
+          center,
+          left: bw.left,
+          right: bw.right,
+          calLeft: this.calibration.left,
+          calRight: this.calibration.right,
+          hzPerBin: ctx.sampleRate / SONAR_FFT_SIZE,
+          toneHz: this.toneHz,
+        };
       }
     }
 
@@ -406,7 +431,7 @@ export class SensorEngine {
           Math.ceil(drop / (POST_INTERVAL_MS / FRAME_INTERVAL_MS)),
       });
     }
-    this.emit({ lastFrame: frame, buffered: this.frames.length });
+    this.emit({ lastFrame: frame, buffered: this.frames.length, scope });
   }
 
   /** Sends whole seconds only, so each second's frames arrive in one batch. */

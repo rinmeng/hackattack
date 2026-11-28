@@ -224,3 +224,21 @@ export interface NwEvaluation {
   weekly: NwWeeklyAlerts[];
   walk: NwWalkSeries[];
 }
+
+/**
+ * Live view of the sonar tone for the sensor page only (never sent). dB values for
+ * SONAR_SCOPE_BINS bins either side of the tone's peak.
+ */
+export interface NwSonarScope {
+  db: number[];
+  /** Index of the peak within `db`. */
+  center: number;
+  /** Current spread in bins either side of the peak. */
+  left: number;
+  right: number;
+  /** Spread measured during the still calibration. */
+  calLeft: number;
+  calRight: number;
+  hzPerBin: number;
+  toneHz: number;
+}

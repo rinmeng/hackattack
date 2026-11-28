@@ -50,6 +50,10 @@ export const SONAR_SECOND_PEAK_SEARCH_BINS = 6;
 export const SONAR_MAX_SCAN_BINS = 40;
 /** Peak search radius around the expected tone bin. */
 export const SONAR_PEAK_SEARCH_BINS = 3;
+/** Sensor page sonar view: bins shown either side of the tone's peak. */
+export const SONAR_SCOPE_BINS = 30;
+/** Sensor page rolling charts: frames kept (100 ms each, so 15 s). */
+export const SCOPE_HISTORY_FRAMES = 150;
 /** Speed of sound in m/s, for the Doppler readout: shift = 2 v f0 / c. */
 export const SPEED_OF_SOUND = 343;
 

@@ -91,3 +91,18 @@ export function motionScore(bw: Bandwidth, calibration: Bandwidth): number {
 export function dopplerSpeed(shiftHz: number, toneHz: number): number {
   return (shiftHz * SPEED_OF_SOUND) / (2 * toneHz);
 }
+
+/** dB values around the tone's peak, for the live sonar view. */
+export function spectrumAround(
+  freqDb: Float32Array,
+  bin: number,
+  radius: number
+): { db: number[]; center: number } {
+  const p = peakNear(freqDb, bin);
+  const db: number[] = [];
+  for (let i = p - radius; i <= p + radius; i++) {
+    const v = i > 0 && i < freqDb.length ? freqDb[i] : -160;
+    db.push(Number.isFinite(v) ? Math.round(v * 10) / 10 : -160);
+  }
+  return { db, center: radius };
+}

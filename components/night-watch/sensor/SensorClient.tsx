@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Info, Mic, MicOff, Radio, ShieldCheck, Waves } from 'lucide-react';
 
+import { SensorScope } from '@/components/night-watch/sensor/SensorScope';
 import { StatTile } from '@/components/night-watch/StatTile';
 import { Text } from '@/components/Text';
 import {
@@ -364,6 +365,8 @@ export function SensorClient() {
           />
         </CardContent>
       </Card>
+
+      {running && <SensorScope scope={state.scope} frame={frame} mode={state.mode} />}
 
       {state.sweep.length > 0 && (
         <Card>
