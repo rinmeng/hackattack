@@ -65,10 +65,36 @@ async function sessionModel(
   return model;
 }
 
-/** Session start reported by the sensor, else the first second we've seen this run. */
-function sessionStart(deviceId: string, reported: number | undefined, firstMs: number) {
-  if (reported !== undefined) return reported;
-  return sessions().get(deviceId)?.startedAt ?? firstMs;
+/**
+ * Where the background scan starts: when the sensor started (as it reports), or a later
+ * rescan requested from the dashboard. Falls back to the first second seen this run.
+ */
+function sessionStart(
+  deviceId: string,
+  reported: number | undefined,
+  rescanFrom: string | null,
+  firstMs: number
+) {
+  const started = reported ?? sessions().get(deviceId)?.startedAt ?? firstMs;
+  const rescan = rescanFrom ? Date.parse(rescanFrom) : 0;
+  return Math.max(started, rescan);
+}
+
+/**
+ * Rescans the background noise from the dashboard: the scan restarts with the next
+ * second each sensor sends (on its own clock). All devices when `deviceId` is omitted.
+ */
+export async function rescan(store: NightWatchStore, deviceId?: string): Promise<number> {
+  const devices = (await store.listDevices()).filter(
+    (d) => !deviceId || d.id === deviceId
+  );
+  for (const d of devices) {
+    const latest = await store.latestReading(d.id);
+    const from = latest ? Date.parse(latest.ts) + 1000 : Date.now();
+    await store.setBaselineFrom(d.id, toIso(from));
+    sessions().delete(d.id);
+  }
+  return devices.length;
 }
 
 // ---------------------------------------------------------------------------
@@ -85,9 +111,10 @@ interface ScoredRow {
 export async function ingest(
   store: NightWatchStore,
   payload: NwIngestPayload
-): Promise<NwIngestResult & { device: NwDeviceRow | null }> {
+): Promise<NwIngestResult & { device: NwDeviceRow | null; scanUntil: number | null }> {
   const { device } = payload;
   const simulated = payload.simulated ?? false;
+  const known = (await store.listDevices()).find((d) => d.id === device.id) ?? null;
 
   await store.upsertDevice({
     id: device.id,
@@ -100,9 +127,34 @@ export async function ingest(
   });
 
   const seconds = aggregateFrames(payload.frames);
-  if (seconds.length === 0) return { ok: true, seconds: 0, events: 0, device: null };
+  if (seconds.length === 0) {
+    return { ok: true, seconds: 0, events: 0, device: null, scanUntil: null };
+  }
 
-  const startedAt = sessionStart(device.id, device.health?.startedAt, seconds[0].t);
+  let startedAt = sessionStart(
+    device.id,
+    device.health?.startedAt,
+    known?.baseline_from ?? null,
+    seconds[0].t
+  );
+  // A rescan requested while the sensor was offline: its window passed with no data,
+  // so scan from the first second it sends now instead.
+  const rescanned = known?.baseline_from ? Date.parse(known.baseline_from) : null;
+  if (
+    rescanned === startedAt &&
+    seconds[0].t > startedAt + CALIBRATION_MS &&
+    sessions().get(device.id)?.startedAt !== startedAt
+  ) {
+    const stats = await store.deviceStats(
+      device.id,
+      toIso(startedAt),
+      toIso(startedAt + CALIBRATION_MS)
+    );
+    if ((stats[0]?.n ?? 0) < CALIBRATION_MIN_SECONDS) {
+      startedAt = seconds[0].t;
+      await store.setBaselineFrom(device.id, toIso(startedAt));
+    }
+  }
   const calibrationEnd = startedAt + CALIBRATION_MS;
   const model = await sessionModel(
     store,
@@ -139,8 +191,14 @@ export async function ingest(
   });
 
   await store.insertReadings(rows.map((r) => r.insert));
-  const created = await detect(store, device.id, rows, simulated);
-  return { ok: true, seconds: rows.length, events: created, device: null };
+  const created = await detect(store, device.id, rows, simulated, startedAt);
+  return {
+    ok: true,
+    seconds: rows.length,
+    events: created,
+    device: null,
+    scanUntil: calibrationEnd,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -170,12 +228,16 @@ function lowerBound(arr: readonly number[], target: number): number {
   return lo;
 }
 
-/** True while an event is unanswered and its activity is still going. */
-function isOpen(e: NwEventRow | null, ms: number): e is NwEventRow {
+/**
+ * True while an event is unanswered, its activity is still going, and it belongs to the
+ * current scan (a rescan always starts fresh events).
+ */
+function isOpen(e: NwEventRow | null, ms: number, scanStart: number): e is NwEventRow {
   return (
     e !== null &&
     e.resolved_at === null &&
     e.status === 'pending' &&
+    Date.parse(e.ts) >= scanStart &&
     ms >= Date.parse(e.ts) &&
     ms - Date.parse(e.last_ts) <= EVENT_MERGE_MS
   );
@@ -185,7 +247,8 @@ async function detect(
   store: NightWatchStore,
   deviceId: string,
   rows: ScoredRow[],
-  simulated: boolean
+  simulated: boolean,
+  scanStart: number
 ): Promise<number> {
   const hits = rows.filter((r) => Math.max(r.zp, r.zm) >= Z_THRESHOLD);
   if (hits.length === 0) return 0;
@@ -228,7 +291,7 @@ async function detect(
     const hi = lowerBound(otherMs, r.ms + AGREEMENT_WINDOW_MS + 1);
     const agreeing = [...new Set(others.slice(lo, hi).map((h) => h.id))];
 
-    if (isOpen(open, r.ms)) {
+    if (isOpen(open, r.ms, scanStart)) {
       open.last_ts = toIso(r.ms);
       open.z_passive = round(Math.max(open.z_passive ?? 0, r.zp), 3);
       open.z_motion = round(Math.max(open.z_motion ?? 0, r.zm), 3);

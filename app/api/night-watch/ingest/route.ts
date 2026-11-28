@@ -35,6 +35,7 @@ export async function POST(request: Request) {
       ok: true,
       seconds: result.seconds,
       events: result.events,
+      scanUntil: result.scanUntil,
       device: result.device
         ? { name: result.device.name, room: result.device.room, role: result.device.role }
         : null,

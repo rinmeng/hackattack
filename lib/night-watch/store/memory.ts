@@ -92,8 +92,15 @@ export function createMemoryStore(): NightWatchStore {
         capabilities: d.capabilities ?? old?.capabilities ?? {},
         health: d.health ?? old?.health ?? {},
         last_seen_at: d.last_seen_at ?? old?.last_seen_at ?? null,
+        baseline_from: d.baseline_from ?? old?.baseline_from ?? null,
         created_at: old?.created_at ?? d.created_at ?? nowIso(),
       });
+    },
+
+    async setBaselineFrom(deviceId, from) {
+      const old = state().devices.get(deviceId);
+      if (old)
+        state().devices.set(deviceId, { ...old, baseline_from: from ? iso(from) : null });
     },
 
     async listDevices() {

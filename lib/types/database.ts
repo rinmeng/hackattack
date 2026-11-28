@@ -78,6 +78,7 @@ export type Database = {
       };
       nw_devices: {
         Row: {
+          baseline_from: string | null;
           capabilities: NonNullable<Json>;
           created_at: string;
           health: NonNullable<Json>;
@@ -89,6 +90,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          baseline_from?: string | null;
           capabilities?: NonNullable<Json>;
           created_at?: string;
           health?: NonNullable<Json>;
@@ -99,6 +101,7 @@ export type Database = {
           room: string;
         };
         Update: {
+          baseline_from?: string | null;
           capabilities?: NonNullable<Json>;
           created_at?: string;
           health?: NonNullable<Json>;

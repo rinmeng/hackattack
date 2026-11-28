@@ -28,6 +28,8 @@ export interface NightWatchStore {
 
   upsertDevice(device: TablesInsert<'nw_devices'>): Promise<void>;
   listDevices(): Promise<NwDeviceRow[]>;
+  /** Sets (or clears) where a device's background-noise scan starts. */
+  setBaselineFrom(deviceId: string, from: string | null): Promise<void>;
 
   /** Upserts on (device_id, ts) so retried batches are idempotent. */
   insertReadings(rows: TablesInsert<'nw_readings'>[]): Promise<void>;

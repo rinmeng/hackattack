@@ -79,6 +79,8 @@ export interface SensorState {
   alertTimes: number[];
   /** Last TRACE_WINDOW_MS of frames for the live trace (local only). */
   history: NwLiveFrame[];
+  /** End of the current background scan, as the server reports it (also after a rescan). */
+  scanUntil: number | null;
   wakeLock: boolean;
   serverDevice: { name: string; room: string; role: string } | null;
 }
@@ -102,6 +104,7 @@ export const INITIAL_SENSOR_STATE: SensorState = {
   scope: null,
   alertTimes: [],
   history: [],
+  scanUntil: null,
   wakeLock: false,
   serverDevice: null,
 };
@@ -536,10 +539,13 @@ export class SensorEngine {
       this.frames = this.frames.filter((f) => f.t > lastT);
       this.failures = 0;
       this.nextAttemptAt = 0;
-      const created =
-        typeof json === 'object' && json !== null
-          ? Number(Reflect.get(json, 'events'))
-          : 0;
+      const field = (key: string): unknown =>
+        typeof json === 'object' && json !== null ? Reflect.get(json, key) : undefined;
+      const created = Number(field('events') ?? 0);
+      const scanUntil = field('scanUntil');
+      if (typeof scanUntil === 'number' && scanUntil !== this.state.scanUntil) {
+        this.emit({ scanUntil });
+      }
       if (created > 0) {
         this.emit({ alertTimes: [...this.state.alertTimes, lastT].slice(-20) });
       }

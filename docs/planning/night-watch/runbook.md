@@ -8,7 +8,7 @@ How to run, demo and tune the barebones Night Watch on `feature/night-watch-inst
 2. From then on, any second clearly above that scan (sound or sonar motion at z ≥ `Z_THRESHOLD`) creates a **"Was this you?"** event. Activity within 2 minutes extends the same event.
 3. The dashboard shows a toast with **Yes, me / Not me**, a browser notification and a beep. Answers are kept as an audit log on the **Anomalies** tab.
 4. Sensors also send their 100 ms frames to a live relay (never stored), so the **Live** tab's velocity trace updates as it happens.
-5. To scan again (after moving a sensor or switching on a fan), stop and start the sensor.
+5. To scan again (after moving a sensor or switching on a fan), press **Rescan** on the device's card on the dashboard, or **Rescan all**. The next 30 s that sensor sends become its new background, and the sensor page shows the countdown. Events from before a rescan are never extended by activity after it. Restarting the sensor also rescans.
 
 There's no learning, no arrival or home logic and no escalation. The old learned-mode tables still exist in the database, unused.
 

@@ -31,6 +31,14 @@ export function createSupabaseStore(): NightWatchStore {
   return {
     mode: 'supabase',
 
+    async setBaselineFrom(deviceId, from) {
+      const { error } = await db()
+        .from('nw_devices')
+        .update({ baseline_from: from })
+        .eq('id', deviceId);
+      fail('set baseline start', error);
+    },
+
     async upsertDevice(device) {
       const { error } = await db()
         .from('nw_devices')

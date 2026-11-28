@@ -169,6 +169,11 @@ export function SensorClient() {
   };
 
   const caps = state.capabilities;
+  // The server's scan end wins: it moves when a rescan is started from the dashboard.
+  const scanEnd = Math.max(
+    state.scanUntil ?? 0,
+    state.startedAt !== null ? state.startedAt + CALIBRATION_MS : 0
+  );
   const frame = state.lastFrame;
 
   return (
@@ -276,11 +281,10 @@ export function SensorClient() {
       {running && state.startedAt !== null && frame && (
         <Alert>
           <Waves />
-          {frame.t < state.startedAt + CALIBRATION_MS ? (
+          {frame.t < scanEnd ? (
             <>
               <AlertTitle>
-                Scanning background noise:{' '}
-                {Math.ceil((state.startedAt + CALIBRATION_MS - frame.t) / 1000)} s left
+                Scanning background noise: {Math.ceil((scanEnd - frame.t) / 1000)} s left
               </AlertTitle>
               <AlertDescription>
                 Keep the room quiet and still. Anything clearly louder or busier than this
@@ -291,8 +295,8 @@ export function SensorClient() {
             <>
               <AlertTitle>Watching</AlertTitle>
               <AlertDescription>
-                Background noise scanned. Restart the sensor to scan again (e.g. after
-                moving it or switching on a fan).
+                Background noise scanned. To scan again (after moving it or switching on a
+                fan), press Rescan on the dashboard or restart this sensor.
               </AlertDescription>
             </>
           )}
