@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 
-import { TopographyBackground } from '@/components/animate-ui/backgrounds/topography';
 import { cn } from '@/lib/utils';
 
 interface ScopeScreenProps {
@@ -9,8 +8,8 @@ interface ScopeScreenProps {
 }
 
 /**
- * Frame for live plots: a faint drifting topography behind the canvas, on the theme's
- * card colour. The canvas reads the `--scope-*` accents from `app/globals.css`.
+ * Frame for live plots, on the theme's card colour. The canvas inside reads the
+ * `--scope-*` accents from `app/globals.css`.
  */
 export function ScopeScreen({ children, className }: ScopeScreenProps) {
   return (
@@ -20,14 +19,7 @@ export function ScopeScreen({ children, className }: ScopeScreenProps) {
         className
       )}
     >
-      <TopographyBackground
-        aria-hidden
-        className='absolute inset-0 opacity-25'
-        levels={12}
-        speed={0.4}
-        interactive={false}
-      />
-      <div className='relative size-full'>{children}</div>
+      {children}
     </div>
   );
 }
