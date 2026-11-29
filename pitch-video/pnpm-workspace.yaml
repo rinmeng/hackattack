@@ -1,0 +1,4 @@
+# Standalone project: keeps pnpm from treating this as part of the app's workspace.
+# esbuild ships a prebuilt binary, so its install script isn't needed.
+allowBuilds:
+  esbuild: false
