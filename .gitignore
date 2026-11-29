@@ -44,3 +44,9 @@ next-env.d.ts
 
 # personal Claude Code settings
 .claude/settings.local.json
+
+# local HTTPS certificates for phone sensors
+certificates
+
+# Playwright MCP screenshots and logs
+.playwright-mcp/
