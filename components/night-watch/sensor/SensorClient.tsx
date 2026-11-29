@@ -34,6 +34,7 @@ import {
   TabsList,
   TabsTrigger,
 } from '@/components/ui';
+import { Spinner } from '@/components/ui/spinner';
 import { useToast } from '@/hooks/use-toast';
 import { DURATIONS } from '@/lib/durations';
 import {
@@ -259,6 +260,53 @@ export function SensorClient() {
     toast.success('Armed: the main brain can start and stop this sensor now.');
   };
 
+  /**
+   * Arms by itself on load when the browser already allows the microphone for this
+   * site (set to Allow, not Ask), so the main brain can start this sensor with nobody
+   * tapping. Audio may stay blocked until the first tap; the engine copes with that.
+   */
+  const autoArmTried = useRef(false);
+  useEffect(() => {
+    if (!config || autoArmTried.current || armed || !isConfigured(config)) return;
+    autoArmTried.current = true;
+    const tryArm = async () => {
+      try {
+        const status = await navigator.permissions?.query({
+          name: 'microphone' as PermissionName,
+        });
+        // 'prompt' or 'denied' would need someone here, so leave it to the Arm button.
+        if (status && status.state !== 'granted') return;
+      } catch {
+        // This browser can't query microphone permission: just try it below.
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((t) => t.stop());
+      } catch {
+        return;
+      }
+      if (typeof AudioContext !== 'undefined') {
+        audioRef.current ??= new AudioContext();
+        void audioRef.current.resume().catch(() => undefined);
+      }
+      setArmed(true);
+      toast.success('Armed automatically: the main brain can start this sensor.');
+    };
+    void tryArm();
+  }, [config, armed, toast]);
+
+  // Audio can only start after a tap, so wake it on the first one anywhere on the page.
+  useEffect(() => {
+    if (!armed) return;
+    const wake = () => void audioRef.current?.resume().catch(() => undefined);
+    window.addEventListener('pointerdown', wake, { once: true });
+    window.addEventListener('keydown', wake, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', wake);
+      window.removeEventListener('keydown', wake);
+    };
+  }, [armed]);
+
   /** From a tap, or from the main brain once armed (`remote`). */
   const start = async (remote = false) => {
     if (!requireConfig(config)) return;
@@ -395,10 +443,21 @@ export function SensorClient() {
                       <Text as='span' size='sm' className='font-medium'>
                         Device
                       </Text>
-                      <Text as='span' variant='muted' size='xs'>
-                        {[config?.name, config?.room].filter(Boolean).join(' · ') ||
-                          'Saved on this device.'}
-                      </Text>
+                      {config ? (
+                        <Text as='span' variant='muted' size='xs'>
+                          {[config.name, config.room].filter(Boolean).join(' · ') ||
+                            'Saved on this device.'}
+                        </Text>
+                      ) : (
+                        <Text
+                          as='span'
+                          variant='muted'
+                          size='xs'
+                          className='flex items-center gap-1.5'
+                        >
+                          <Spinner className='size-3' /> Loading settings…
+                        </Text>
+                      )}
                     </span>
                   </AccordionTrigger>
                   {running ? (
