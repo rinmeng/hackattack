@@ -16,6 +16,7 @@ import {
 
 import { HeroSonar } from '@/components/night-watch/HeroSonar';
 import { DopplerShift, SonarSteps } from '@/components/night-watch/SonarPhysics';
+import { UseCases } from '@/components/night-watch/UseCases';
 import { Reveal } from '@/components/Reveal';
 import { Slide, SlideDeck } from '@/components/Slide';
 import { SlideDots } from '@/components/SlideDots';
@@ -47,6 +48,7 @@ const jsonLd = {
 const slides = [
   { id: 'intro', label: 'Intro' },
   { id: 'how', label: 'How it works' },
+  { id: 'uses', label: 'Use cases' },
   { id: 'sonar', label: 'Sonar' },
   { id: 'doppler', label: 'Doppler shift' },
   { id: 'privacy', label: 'Privacy' },
@@ -249,18 +251,23 @@ export default function Home() {
         </div>
       </Slide>
 
-      {/* 3. Sonar */}
-      <Slide id='sonar' label='Sonar'>
+      {/* 3. Use cases */}
+      <Slide id='uses' label='Use cases'>
+        <UseCases />
+      </Slide>
+
+      {/* 4. Sonar */}
+      <Slide id='sonar' label='Sonar' muted>
         <SonarSteps />
       </Slide>
 
-      {/* 4. Doppler shift */}
-      <Slide id='doppler' label='Doppler shift' muted>
+      {/* 5. Doppler shift */}
+      <Slide id='doppler' label='Doppler shift'>
         <DopplerShift />
       </Slide>
 
-      {/* 5. Privacy */}
-      <Slide id='privacy' label='Privacy'>
+      {/* 6. Privacy */}
+      <Slide id='privacy' label='Privacy' muted>
         <div className='grid gap-10 lg:grid-cols-[1fr_1.5fr] lg:items-center'>
           <Reveal from='left' className='flex flex-col gap-4'>
             <Text variant='hd-xl' as='h2' className='tracking-tight'>
@@ -291,8 +298,8 @@ export default function Home() {
         </div>
       </Slide>
 
-      {/* 6. Get started */}
-      <Slide id='start' label='Get started' muted>
+      {/* 7. Get started */}
+      <Slide id='start' label='Get started'>
         <div className='flex flex-col items-center gap-8 text-center'>
           <Reveal className='flex flex-col items-center gap-5'>
             <div
