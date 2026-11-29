@@ -8,6 +8,10 @@ import { SensorScope } from '@/components/night-watch/sensor/SensorScope';
 import { StatTile } from '@/components/night-watch/StatTile';
 import { Text } from '@/components/Text';
 import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
   Alert,
   AlertDescription,
   AlertTitle,
@@ -83,6 +87,10 @@ function loadConfig(): SavedConfig {
   }
 }
 
+function isConfigured(c: SavedConfig): boolean {
+  return Boolean(c.name.trim() && c.room.trim() && c.token.trim());
+}
+
 function saveConfig(config: SavedConfig) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
@@ -112,6 +120,8 @@ export function SensorClient() {
   }, [toast]);
   const [config, setConfig] = useState<SavedConfig | null>(null);
   const [state, setState] = useState<SensorState>(INITIAL_SENSOR_STATE);
+  // The Device form starts collapsed once it's filled in, and collapses on Start.
+  const [deviceOpen, setDeviceOpen] = useState(true);
   const engineRef = useRef<SensorEngine | null>(null);
 
   // localStorage is only touched after mount, never during render.
@@ -120,6 +130,8 @@ export function SensorClient() {
     saveConfig(loaded);
     // oxlint-disable-next-line react/set-state-in-effect -- syncing once from localStorage (an external system) after mount; reading it during render would break hydration
     setConfig(loaded);
+    // oxlint-disable-next-line react/set-state-in-effect -- same one-off sync: collapse the form when the saved config is already complete
+    setDeviceOpen(!isConfigured(loaded));
   }, []);
 
   // Mirror the start countdown in a toast, so it shows wherever the page is scrolled.
@@ -178,10 +190,12 @@ export function SensorClient() {
 
   const start = async () => {
     if (!config) return;
-    if (!config.name.trim() || !config.room.trim() || !config.token.trim()) {
+    if (!isConfigured(config)) {
+      setDeviceOpen(true);
       toast.error('Fill in device name, room and ingest token first.');
       return;
     }
+    setDeviceOpen(false);
     const engine = new SensorEngine((next) => {
       setState(next);
       if (next.serverDevice) syncFromServer(next.serverDevice);
@@ -219,88 +233,112 @@ export function SensorClient() {
       </div>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Device</CardTitle>
-          <CardDescription>Saved on this device.</CardDescription>
-        </CardHeader>
-        <CardContent className='grid gap-4 sm:grid-cols-2'>
-          <Field>
-            <FieldLabel htmlFor='nw-name'>Device name</FieldLabel>
-            <Input
-              id='nw-name'
-              placeholder='Old MacBook Air'
-              value={config?.name ?? ''}
-              disabled={!config || running}
-              onChange={(e) => update({ name: e.target.value })}
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor='nw-room'>Room</FieldLabel>
-            <Input
-              id='nw-room'
-              placeholder='Living room'
-              value={config?.room ?? ''}
-              disabled={!config || running}
-              onChange={(e) => update({ room: e.target.value })}
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor='nw-role'>Role</FieldLabel>
-            <NativeSelect
-              id='nw-role'
-              className='w-full'
-              value={config?.role ?? 'interior'}
-              disabled={!config || running}
-              onChange={(e) =>
-                update({ role: e.target.value === 'entrance' ? 'entrance' : 'interior' })
-              }
-            >
-              <NativeSelectOption value='interior'>Interior room</NativeSelectOption>
-              <NativeSelectOption value='entrance'>Entrance</NativeSelectOption>
-            </NativeSelect>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor='nw-token'>Ingest token</FieldLabel>
-            <Input
-              id='nw-token'
-              type='password'
-              autoComplete='off'
-              placeholder='NIGHT_WATCH_INGEST_TOKEN'
-              value={config?.token ?? ''}
-              disabled={!config || running}
-              onChange={(e) => update({ token: e.target.value })}
-            />
-            <FieldDescription>
-              The value from the server&apos;s .env.local.
-            </FieldDescription>
-          </Field>
-          <Field orientation='horizontal' className='sm:col-span-2'>
-            <Switch
-              id='nw-pets'
-              checked={config?.passiveOnly ?? false}
-              disabled={!config}
-              onCheckedChange={togglePassive}
-            />
-            <FieldLabel htmlFor='nw-pets'>
-              Passive only (pets): no inaudible tone, so this device logs sound but never
-              alerts
-            </FieldLabel>
-          </Field>
-          <Text variant='caption' size='xs' className='sm:col-span-2'>
-            Device id: <span className='font-mono'>{config?.id ?? '…'}</span>
-          </Text>
-          <div className='flex gap-3 sm:col-span-2'>
-            {running ? (
-              <Button variant='destructive' onClick={stop}>
-                <MicOff /> Stop
-              </Button>
-            ) : (
-              <Button onClick={() => void start()} disabled={!config}>
-                <Mic /> Start sensor
-              </Button>
-            )}
-          </div>
-        </CardContent>
+        <Accordion
+          value={deviceOpen ? ['device'] : []}
+          onValueChange={(value) => setDeviceOpen(value.includes('device'))}
+        >
+          <AccordionItem value='device'>
+            <CardHeader className='flex flex-row items-center gap-3'>
+              <AccordionTrigger className='items-center py-0 hover:no-underline'>
+                <span className='flex flex-col gap-1'>
+                  <Text as='span' size='sm' className='font-medium'>
+                    Device
+                  </Text>
+                  <Text as='span' variant='muted' size='xs'>
+                    {[config?.name, config?.room].filter(Boolean).join(' · ') ||
+                      'Saved on this device.'}
+                  </Text>
+                </span>
+              </AccordionTrigger>
+              {running ? (
+                <Button variant='destructive' className='ml-auto' onClick={stop}>
+                  <MicOff /> Stop
+                </Button>
+              ) : (
+                <Button
+                  className='ml-auto'
+                  onClick={() => void start()}
+                  disabled={!config}
+                >
+                  <Mic /> Start sensor
+                </Button>
+              )}
+            </CardHeader>
+            <AccordionContent className='pb-0'>
+              <CardContent className='grid gap-4 pt-4 sm:grid-cols-2'>
+                <Field>
+                  <FieldLabel htmlFor='nw-name'>Device name</FieldLabel>
+                  <Input
+                    id='nw-name'
+                    placeholder='Old MacBook Air'
+                    value={config?.name ?? ''}
+                    disabled={!config || running}
+                    onChange={(e) => update({ name: e.target.value })}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor='nw-room'>Room</FieldLabel>
+                  <Input
+                    id='nw-room'
+                    placeholder='Living room'
+                    value={config?.room ?? ''}
+                    disabled={!config || running}
+                    onChange={(e) => update({ room: e.target.value })}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor='nw-role'>Role</FieldLabel>
+                  <NativeSelect
+                    id='nw-role'
+                    className='w-full'
+                    value={config?.role ?? 'interior'}
+                    disabled={!config || running}
+                    onChange={(e) =>
+                      update({
+                        role: e.target.value === 'entrance' ? 'entrance' : 'interior',
+                      })
+                    }
+                  >
+                    <NativeSelectOption value='interior'>
+                      Interior room
+                    </NativeSelectOption>
+                    <NativeSelectOption value='entrance'>Entrance</NativeSelectOption>
+                  </NativeSelect>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor='nw-token'>Ingest token</FieldLabel>
+                  <Input
+                    id='nw-token'
+                    type='password'
+                    autoComplete='off'
+                    placeholder='NIGHT_WATCH_INGEST_TOKEN'
+                    value={config?.token ?? ''}
+                    disabled={!config || running}
+                    onChange={(e) => update({ token: e.target.value })}
+                  />
+                  <FieldDescription>
+                    The value from the server&apos;s .env.local.
+                  </FieldDescription>
+                </Field>
+                <Field orientation='horizontal' className='sm:col-span-2'>
+                  <Switch
+                    id='nw-pets'
+                    checked={config?.passiveOnly ?? false}
+                    disabled={!config}
+                    onCheckedChange={togglePassive}
+                  />
+                  <FieldLabel htmlFor='nw-pets'>
+                    Passive only (pets): no inaudible tone, so this device logs sound but
+                    never alerts
+                  </FieldLabel>
+                </Field>
+                <Text variant='caption' size='xs' className='sm:col-span-2'>
+                  Device id: <span className='font-mono'>{config?.id ?? '…'}</span>
+                </Text>
+              </CardContent>
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>
       </Card>
 
       {state.lastError && (
@@ -311,28 +349,16 @@ export function SensorClient() {
         </Alert>
       )}
 
-      {running && state.startedAt !== null && frame && (
+      {running && state.startedAt !== null && frame && frame.t < scanEnd && (
         <Alert>
           <Waves />
-          {frame.t < scanEnd ? (
-            <>
-              <AlertTitle>
-                Scanning background noise: {Math.ceil((scanEnd - frame.t) / 1000)} s left
-              </AlertTitle>
-              <AlertDescription>
-                Keep the room quiet and still. Anything clearly louder or busier than this
-                afterwards asks &ldquo;Was this you?&rdquo; on the dashboard.
-              </AlertDescription>
-            </>
-          ) : (
-            <>
-              <AlertTitle>Watching</AlertTitle>
-              <AlertDescription>
-                Background noise scanned. To scan again (after moving it or switching on a
-                fan), press Rescan on the dashboard or restart this sensor.
-              </AlertDescription>
-            </>
-          )}
+          <AlertTitle>
+            Scanning background noise: {Math.ceil((scanEnd - frame.t) / 1000)} s left
+          </AlertTitle>
+          <AlertDescription>
+            Keep the room quiet and still. Anything clearly louder or busier than this
+            afterwards asks &ldquo;Was this you?&rdquo; on the dashboard.
+          </AlertDescription>
         </Alert>
       )}
 
