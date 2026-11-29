@@ -1,6 +1,8 @@
 import 'server-only';
 
-/** True when every env var a call needs is set. */
+import { isBlandVoiceConfigured, placeBlandAlertCall } from './bland-voice';
+
+/** True when every env var a Twilio REST call needs is set. */
 export function isTwilioConfigured(): boolean {
   return Boolean(
     process.env.TWILIO_ACCOUNT_SID &&
@@ -10,8 +12,17 @@ export function isTwilioConfigured(): boolean {
   );
 }
 
-/** Names of the Twilio env vars that are still empty. */
-export function missingTwilioEnv(): string[] {
+/** True when any outbound alert path can place a call (Bland or Twilio). */
+export function isAlertCallConfigured(): boolean {
+  return isBlandVoiceConfigured() || isTwilioConfigured();
+}
+
+/** Names of env vars still empty for the active alert-call path. */
+export function missingAlertCallEnv(): string[] {
+  if (isBlandVoiceConfigured()) return [];
+  if (process.env.BLAND_AI_API_KEY?.trim()) {
+    return ['NIGHT_WATCH_ALERT_PHONE'].filter((name) => !process.env[name]);
+  }
   return [
     'TWILIO_ACCOUNT_SID',
     'TWILIO_AUTH_TOKEN',
@@ -39,21 +50,38 @@ function networkCause(error: unknown): string {
   return error.name === 'TimeoutError' ? 'timed out after 10 s' : error.message;
 }
 
+export type PlaceCallContext = {
+  room: string;
+  reason: string;
+};
+
 /**
- * Phones NIGHT_WATCH_ALERT_PHONE and reads `message` aloud twice. Uses Twilio's REST
- * API directly (no SDK) with inline TwiML. Returns the call SID; throws on failure.
+ * Phones NIGHT_WATCH_ALERT_PHONE.
+ * Bland natural voice when configured; otherwise a static Twilio Polly readout.
  */
-export async function placeCall(message: string): Promise<string> {
-  const missing = missingTwilioEnv();
+export async function placeCall(
+  message: string,
+  context?: PlaceCallContext
+): Promise<string> {
+  if (context?.room && isBlandVoiceConfigured()) {
+    return placeBlandAlertCall(context.room, context.reason);
+  }
+
+  const missing = missingAlertCallEnv();
   if (missing.length > 0) throw new Error(`Missing ${missing.join(', ')} in .env.local`);
+  if (!isTwilioConfigured()) {
+    throw new Error('Twilio is not configured for this alert call path');
+  }
+
   const sid = process.env.TWILIO_ACCOUNT_SID!;
   const token = process.env.TWILIO_AUTH_TOKEN!;
-  const say = `<Say voice="alice">${escapeXml(message)}</Say>`;
+  const say = `<Say voice="Polly.Joanna-Neural">${escapeXml(message)}</Say>`;
   const body = new URLSearchParams({
     To: process.env.NIGHT_WATCH_ALERT_PHONE!,
     From: process.env.TWILIO_FROM_NUMBER!,
     Twiml: `<Response>${say}<Pause length="1"/>${say}</Response>`,
   });
+
   const send = () =>
     fetch(
       `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Calls.json`,
