@@ -3,3 +3,6 @@ pnpm-lock.yaml
 
 # shadcn-managed components (overwritten by the shadcn CLI)
 components/ui/
+
+# Remotion pitch video: its own project with its own lint, typecheck and Prettier config
+pitch-video/
