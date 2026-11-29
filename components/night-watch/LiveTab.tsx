@@ -57,10 +57,12 @@ export function LiveTab({ activity }: LiveTabProps) {
     try {
       const count = await requestRescan(deviceId);
       toast.success(
-        `Rescanning ${count === 1 ? 'the background noise' : `${count} sensors`}: keep the room quiet for 30 s.`
+        `Recalibrating ${count === 1 ? 'the background noise' : `${count} sensors`}: keep the room quiet for 30 s.`
       );
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not start the rescan.');
+      toast.error(
+        error instanceof Error ? error.message : 'Could not start the recalibration.'
+      );
     } finally {
       setRescanning(null);
     }
@@ -132,7 +134,7 @@ export function LiveTab({ activity }: LiveTabProps) {
           disabled={rescanning !== null}
           onClick={() => void startRescan()}
         >
-          <RotateCcw /> Rescan all
+          <RotateCcw /> Recalibrate all
         </Button>
       </div>
       <div className='grid gap-4 lg:grid-cols-2'>
@@ -162,7 +164,7 @@ export function LiveTab({ activity }: LiveTabProps) {
                       disabled={rescanning !== null}
                       onClick={() => void startRescan(d.device.id)}
                     >
-                      <RotateCcw /> Rescan
+                      <RotateCcw /> Recalibrate
                     </Button>
                     {!connected ? (
                       // This dashboard lost the server, so the device's state is unknown.
