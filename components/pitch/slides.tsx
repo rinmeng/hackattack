@@ -3,23 +3,13 @@ import Link from 'next/link';
 import { BellRing, Phone, Radar, Smartphone } from 'lucide-react';
 
 import { TopographyBackground } from '@/components/animate-ui/backgrounds/topography';
-import { HeroSonar } from '@/components/night-watch/HeroSonar';
-import { ToneButtons } from '@/components/pitch/ToneButtons';
 import { Text } from '@/components/Text';
 import { Button } from '@/components/ui';
-import {
-  SONAR_SWEEP_END_HZ,
-  SONAR_SWEEP_START_HZ,
-  SONAR_TICK_MS,
-  SPEED_OF_SOUND,
-} from '@/lib/night-watch/constants';
+import { SONAR_TICK_MS } from '@/lib/night-watch/constants';
 import { cn } from '@/lib/utils';
 
-// Sonar figures, derived from the sensor's real constants (same maths as the landing page).
-const TONE_HZ = 19_000;
-const kHz = (hz: number) => (hz / 1000).toFixed(1).replace(/\.0$/, '');
-const wavelengthCm = ((SPEED_OF_SOUND / TONE_HZ) * 100).toFixed(1);
-const walkShiftHz = Math.round((2 * 0.8 * TONE_HZ) / SPEED_OF_SOUND);
+// The pitch explains sonar and the Doppler effect but never names the tone's frequency
+// (see docs/pitch/script.md), so no slide shows Hz figures.
 const checksPerSecond = 1000 / SONAR_TICK_MS;
 
 export interface PitchSlide {
@@ -117,6 +107,54 @@ function Bubble({ who, children }: { who: 'Alfred' | 'You'; children: React.Reac
   );
 }
 
+/** A phone sending out sonar rings, with a sample alert. No frequency shown. */
+function SonarVisual() {
+  return (
+    <div
+      aria-hidden
+      className='relative mx-auto aspect-square w-full max-w-md select-none'
+    >
+      {[0.35, 0.6, 0.85].map((size) => (
+        <div
+          key={size}
+          className='absolute inset-0 m-auto rounded-full border border-dashed
+            border-border'
+          style={{ width: `${size * 100}%`, height: `${size * 100}%` }}
+        />
+      ))}
+      {[0, 1, 2, 3].map((i) => (
+        <div
+          key={i}
+          className='sonar-ring absolute inset-0 rounded-full border-2
+            border-foreground/40'
+          style={{ animationDelay: `${i * 0.9}s` }}
+        />
+      ))}
+      <div
+        className='absolute inset-0 m-auto flex size-20 items-center justify-center border
+          bg-card shadow-lg'
+      >
+        <Smartphone className='size-9' />
+      </div>
+      <div
+        className='fade-in-from-right absolute right-0 bottom-4 w-64 border bg-card/95 p-4
+          shadow-xl delay-[600ms]'
+      >
+        <Text as='p' variant='label' size='lg'>
+          Was this you?
+        </Text>
+        <Text as='p' variant='muted' size='sm' className='mb-3'>
+          Living room · movement toward the sensor
+        </Text>
+        <div className='grid grid-cols-2 gap-2 text-center text-sm font-medium'>
+          <div className='bg-primary py-1.5 text-primary-foreground'>Yes, me</div>
+          <div className='border py-1.5'>Not me</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export const PITCH_SLIDES: PitchSlide[] = [
   {
     id: 'hands',
@@ -153,29 +191,35 @@ export const PITCH_SLIDES: PitchSlide[] = [
     ),
   },
   {
-    id: 'tone',
-    title: 'Can you hear this?',
-    presenter: 'P2 · Sound',
+    id: 'dark',
+    title: 'Seeing in the dark',
+    presenter: 'P2 · Sonar',
     start: 30,
     end: 60,
-    steps: 1,
+    steps: 2,
     notes: [
-      'Press 1 (12 kHz): “Hands up if you hear this.” Everyone.',
-      'Press 2 (17 kHz): “Keep them up if you still hear it.” Younger ears only. Joke about who dropped.',
-      'Press 3 (19 kHz): “Now?” Almost nobody. “Your phone hears it perfectly.”',
-      '→ reveal line. S stops a tone. Test the room speakers at 19 kHz beforehand.',
+      'Q: “Hands up if you think your phone can’t tell you’re in a dark room without its camera.” Most hands.',
+      '→ “Then how does a bat catch a moth in total darkness?” Let them shout it out.',
+      '→ “Sonar. It sends out sound and listens for the echo. And your old phone has everything a bat has.”',
     ],
     render: (step) => (
       <div className='flex flex-col items-center gap-12 text-center'>
-        <Eyebrow>Audience test</Eyebrow>
-        <Text variant='hd-xxl' className='fade-in-from-bottom tracking-tight lg:text-8xl'>
-          Can you hear this?
+        <Eyebrow>Quick question</Eyebrow>
+        <Text
+          variant='hd-xxl'
+          className='fade-in-from-bottom max-w-5xl tracking-tight lg:text-7xl'
+        >
+          Can your phone tell you’re in a pitch-black room, without its camera?
         </Text>
-        <ToneButtons />
         <Step step={step} at={1}>
+          <Text as='p' variant='muted' className='text-3xl lg:text-4xl'>
+            How does a bat catch a moth in total darkness?
+          </Text>
+        </Step>
+        <Step step={step} at={2}>
           <Text as='p' className='max-w-4xl text-3xl lg:text-4xl'>
-            Most adults can’t hear much above 17 kHz.{' '}
-            <span className='font-semibold'>An old phone can.</span>
+            <span className='font-semibold'>Sonar.</span> A speaker and a microphone. Your
+            old phone has both.
           </Text>
         </Step>
       </div>
@@ -184,12 +228,12 @@ export const PITCH_SLIDES: PitchSlide[] = [
   {
     id: 'reveal',
     title: 'Ultrasense',
-    presenter: 'P2 · Sound',
+    presenter: 'P2 · Sonar',
     start: 60,
     end: 70,
     steps: 0,
     notes: [
-      '“So we turned that sound into a sensor. This is Ultrasense.” Hand over to P3.',
+      '“So we turned your old phone into a sonar. This is Ultrasense.” Hand over to P3.',
     ],
     render: () => (
       <div className='flex flex-col items-center gap-8 text-center'>
@@ -222,13 +266,13 @@ export const PITCH_SLIDES: PitchSlide[] = [
     presenter: 'P3 · Tech',
     start: 70,
     end: 110,
-    steps: 1,
+    steps: 0,
     notes: [
       'Walk the three tiles left to right, one sentence each.',
-      `Doppler line: “Walk toward it at a slow 0.8 m/s and the echo jumps about ${walkShiftHz} Hz. Walls don’t move, so they don’t count.”`,
-      '→ “Everyone, wave at me.” (big prompt) “If a sensor were in this room, it just caught all of that. Not one picture taken.”',
+      'Speed gun line: “Same trick police use to catch speeders, just with sound instead of radio.”',
+      'Never name a frequency or call it high-pitched. If asked, see the Q&A in the script.',
     ],
-    render: (step) => (
+    render: () => (
       <div className='flex flex-col gap-12'>
         <div className='flex flex-col gap-4'>
           <Eyebrow>How it works</Eyebrow>
@@ -239,16 +283,16 @@ export const PITCH_SLIDES: PitchSlide[] = [
         <div className='grid grid-cols-3 gap-6'>
           {[
             {
-              figure: `${kHz(SONAR_SWEEP_START_HZ)}–${kHz(SONAR_SWEEP_END_HZ)} kHz`,
-              text: 'The speaker plays a tone you can’t hear.',
+              figure: 'Sonar',
+              text: 'The phone sends out sound and catches the echo off everything in the room.',
             },
             {
-              figure: `≈${wavelengthCm} cm`,
-              text: 'Small enough to bounce off a hand or a body.',
+              figure: 'Doppler',
+              text: 'When something moves, its echo changes. Walls don’t move, so they don’t count.',
             },
             {
               figure: `${checksPerSecond}× / s`,
-              text: 'The mic checks the echo for a Doppler shift.',
+              text: 'It checks the echo again and again, so it catches movement as it happens.',
             },
           ].map((tile, i) => (
             <div
@@ -268,24 +312,9 @@ export const PITCH_SLIDES: PitchSlide[] = [
             </div>
           ))}
         </div>
-        <div className='relative'>
-          <Text
-            as='p'
-            className={cn(
-              'text-3xl transition-opacity duration-300',
-              step >= 1 && 'opacity-0'
-            )}
-          >
-            Walk toward it at 0.8 m/s and the echo shifts by about{' '}
-            <span className='font-mono font-semibold'>{walkShiftHz} Hz</span>. Walls don’t
-            move, so only motion shows up.
-          </Text>
-          <Step step={step} at={1} className='absolute inset-0 flex items-center'>
-            <Text as='p' className='text-5xl font-bold tracking-tight lg:text-6xl'>
-              👋 Everyone, wave at us.
-            </Text>
-          </Step>
-        </div>
+        <Text as='p' className='fade-in-from-bottom text-3xl delay-[600ms]'>
+          The same trick as a police speed gun, with sound instead of radio.
+        </Text>
       </div>
     ),
   },
@@ -300,11 +329,11 @@ export const PITCH_SLIDES: PitchSlide[] = [
       'Phone on the table running /sensor, already scanned. Press D to open the dashboard.',
       'Walk toward the phone: point at the live trace going up (toward), then away (down).',
       'Stop at the phone: the “Was this you?” alert pops. Click “Not me” to show the log.',
-      'If the demo fails: “Live demos, right?” and play ultrasense-pitch-v2.mp4 from 0:14.',
+      'If the demo fails: “Live demos, right?” and play ultrasense-pitch-v2.mp4 from 0:25 to 0:32 (the alert). Not 0:14: it names the frequency.',
     ],
     render: () => (
       <div className='grid grid-cols-[1fr_1.1fr] items-center gap-16'>
-        <HeroSonar />
+        <SonarVisual />
         <div className='flex flex-col gap-8'>
           <Eyebrow>Live demo</Eyebrow>
           <Text variant='hd-xxl' className='tracking-tight lg:text-7xl'>
@@ -583,7 +612,7 @@ export const PITCH_SLIDES: PitchSlide[] = [
             ],
             [
               'Through walls?',
-              'No. High-pitched sound barely passes walls: one sensor per room.',
+              'No. The echoes don’t make it through walls, so it’s one sensor per room.',
             ],
             [
               'Background noise?',

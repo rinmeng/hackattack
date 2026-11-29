@@ -4,27 +4,40 @@ The deck is the `/pitch` page of the app. Open it on the presenting laptop, pres
 fullscreen, and **N** on a second screen (or a quick peek) for presenter notes with a timer.
 The timer starts on your first click. Clickers work too: they send PageDown and PageUp.
 
-| Key           | Does                                       |
-| ------------- | ------------------------------------------ |
-| → Space PgDn  | Next reveal or slide                       |
-| ← PgUp        | Back                                       |
-| 1 / 2 / 3 / S | Tone slide: play 12, 17 or 19 kHz, or stop |
-| D             | Open the live dashboard in a new tab       |
-| N / F / T     | Presenter notes · fullscreen · reset timer |
+| Key          | Does                                       |
+| ------------ | ------------------------------------------ |
+| → Space PgDn | Next reveal or slide                       |
+| ← PgUp       | Back                                       |
+| D            | Open the live dashboard in a new tab       |
+| N / F / T    | Presenter notes · fullscreen · reset timer |
 
 ## Who does what
 
 | Presenter      | Owns                                  | On stage                            |
 | -------------- | ------------------------------------- | ----------------------------------- |
 | **P1 Host**    | Cold open, Mom radar bonus, close     | Center. Runs the clicker.           |
-| **P2 Sound**   | The hearing test and the reveal       | Next to the laptop (keys 1, 2, 3).  |
-| **P3 Tech**    | How it works                          | Center, hands free for the wave.    |
+| **P2 Sonar**   | The dark-room question and the reveal | Center-left.                        |
+| **P3 Tech**    | How it works                          | Center.                             |
 | **P4 Demo**    | Live demo                             | By the sensor phone, ready to walk. |
 | **P5 Alfred**  | Vacation mode and Alfred's lines      | Holding a phone like a call.        |
 | **P6 Privacy** | Plays "you" on the call, then privacy | Next to P5.                         |
 
 The sections add up to exactly 4:00, so aim to finish at about 3:55. When the notes timer
 turns red, you're more than five seconds behind the plan: skip the lines marked _optional_.
+
+## How we talk about the sound
+
+We explain Ultrasense with **sonar** and the **Doppler effect** only. We never mention the
+tone's frequency, so the talk stays on what it does rather than on side questions (pets and
+so on).
+
+- Say: _sonar_, _sound_, _echo_, _Doppler effect_, _like a bat_, _like a police speed gun_.
+- Don't say: any number in hertz or kilohertz, _ultrasonic_, _high-pitched_, _a tone you can't
+  hear_, or anything about who can or can't hear it.
+- Keep the sensor phone's screen off the projector (it shows the frequency), and don't show
+  the landing page during the pitch (its hero and "How it works" list it too). The dashboard
+  is fine.
+- If someone asks anyway, use the answers in the Q&A table and move on.
 
 ---
 
@@ -51,52 +64,45 @@ _Wait for the hands to drop. Smile._
 > So what if that old phone could watch your room… without ever seeing it?
 > _(to P2)_ Let's do a quick test.
 
-## 0:30–1:00 · P2 · Can you hear this? (slide 2)
+## 0:30–1:00 · P2 · Seeing in the dark (slide 2)
 
-> We need your ears for ten seconds. Hands up if you can hear this.
+> Quick one. **Hands up if you think your phone can't tell you're in a pitch-black room
+> without its camera.** _(most hands)_
 
-**Press 1** (12 kHz). _Hands go up everywhere._
+**→ click**
 
-> Easy. Keep your hand up as long as you can still hear it.
+> Okay. Then how does a **bat** catch a moth in total darkness?
 
-**Press 2** (17 kHz). _Hands drop, mostly older ones._
+_Let them shout it out ("echolocation!", "sonar!"). If nobody does, answer it yourself._
 
-> Oh, some of you just found out how old your ears are. _(pause for the laugh)_
+**→ click**
 
-**Press 3** (19 kHz).
-
-> And now? _(almost nobody)_ Almost nobody. But a phone's microphone hears that perfectly.
-
-**→ click** (the reveal line)
+> **Sonar.** It sends out sound and listens for the echo. And your old phone has everything a
+> bat has: a speaker and a microphone.
 
 ## 1:00–1:10 · P2 · Ultrasense (slide 3)
 
 **→ click**
 
-> So we turned that sound into a sensor. This is **Ultrasense**: your old phone is now a sonar.
+> So we gave it a job. This is **Ultrasense**: your old phone is now a sonar.
 
 _Hand over to P3._
 
 ## 1:10–1:50 · P3 · How it works (slide 4)
 
-> Three things happen, fifty times a second.
+> Here's the whole trick, fifty times a second.
 >
-> One: the phone's speaker plays a tone between 18 and 20.5 kilohertz. You just proved you
-> can't hear it.
+> **Sonar:** the phone sends out sound, and the microphone catches the echo off everything in
+> the room: the walls, the bed, you.
 >
-> Two: that tone is about 1.8 centimetres long, so it bounces off a hand, a body, a door.
+> **Doppler:** when something moves, its echo changes. Walls and furniture don't move, so
+> their echoes never change, and the phone ignores them. Only motion shows up.
 >
-> Three: the mic listens to the echo. When something moves toward the phone, the echo's pitch
-> goes up, the same Doppler effect as a passing ambulance. A slow walk shifts it by about
-> 89 hertz. Walls and furniture don't move, so they're invisible to it. Only motion shows up.
+> It's the same trick police use to catch speeders with a speed gun, just with sound
+> instead of radio. And it never takes a single picture.
 
-**→ click** ("Everyone, wave at us.")
-
-> Everyone, wave at us. _(wave back)_ If a sensor were in this room, it just caught all of
-> that. And it didn't take a single picture.
-
-_Optional:_ "It also scans the room's own noise for 30 seconds first, so the fridge doesn't
-count as a burglar."
+_Optional:_ "When you set it up, it first listens to the room for 30 seconds, so the fridge
+humming doesn't count as a burglar."
 
 ## 1:50–2:40 · P4 · Live demo (slide 5)
 
@@ -121,7 +127,8 @@ _The "Was this you?" alert pops up._
 _Click "Not me". Switch back to the deck tab._
 
 **If the demo fails:** "Live demos, right? Here's one we recorded earlier." Play
-`ultrasense-pitch-v2.mp4` from 0:14 to 0:25, then carry on.
+`ultrasense-pitch-v2.mp4` from **0:25 to 0:32** (the dashboard alert), then carry on. Don't
+use 0:14–0:25: that part names the frequency.
 
 ## 2:40–3:15 · P5 + P6 · Alfred calls you (slide 6)
 
@@ -195,8 +202,8 @@ Answer in one or two sentences, then stop. The owner answers; anyone else adds a
 | Question                                  | Owner | Answer                                                                                                                    |
 | ----------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------- |
 | Does it record what I say?                | P6    | No. It never stores or sends audio, only a few numbers per tenth of a second (levels and the sonar's motion score).       |
-| Can my dog hear it? Does it hurt?         | P3    | Some pets can hear that range, so the sensor plays the tone at a low volume. We haven't tested it with pets yet.          |
-| Does it work through walls?               | P3    | No. High-pitched sound barely gets through walls, so it's one sensor per room. That's also part of the privacy story.     |
+| Does it make noise? Can pets hear it?     | P3    | It runs quietly in the background at low volume. We haven't tested it with pets yet; it's on our list. Then move on.      |
+| Does it work through walls?               | P3    | No. The echoes don't make it through walls, so it's one sensor per room. That's also part of the privacy story.           |
 | What about pets and false alarms?         | P4    | A moving pet is motion, so it can trigger. That's why it asks "Was this you?": you answer, and it's logged.               |
 | What devices work?                        | P4    | Anything with a speaker, a mic and a modern browser over HTTPS. No app. Old Android phones and laptops are the easy case. |
 | How is it different from a motion sensor? | P1    | No new hardware, no camera, and it tells you direction (toward or away), using a phone you already own.                   |
@@ -205,13 +212,15 @@ Answer in one or two sentences, then stop. The owner answers; anyone else adds a
 | What's the range?                         | P3    | Room scale: a few metres. We haven't measured an exact range yet. _(Don't invent a number.)_                              |
 | Business model / what's next?             | P1    | _Agree as a team before the pitch._                                                                                       |
 
+If someone asks for the exact frequency: "It's a quiet sound most people won't notice. Happy
+to go through the details after." Then take the next question.
+
 If nobody knows: "Good question. We haven't measured that yet, but we'd love to talk after."
 
 ## Rehearsal checklist
 
 - [ ] Run the whole thing twice with a timer. Target 3:55.
-- [ ] **Room speakers at 19 kHz:** some projector speakers can't play it at all. If 17 kHz is
-      silent too, use the laptop's own speakers.
+- [ ] Everyone reads "How we talk about the sound" above. No frequencies on stage.
 - [ ] Sensor phone charged, on `/sensor` over HTTPS, scanned in the actual room, volume up.
       See [the runbook](../planning/night-watch/runbook.md).
 - [ ] Dashboard open in a second tab; know the shortcut back to the deck.
