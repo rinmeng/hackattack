@@ -1,10 +1,20 @@
 # Ultrasense
 
-Turn old laptops and phones into camera-free home sensors, for nights and for when you're away. Each sensor scans its room's background noise, then watches for movement with a near-ultrasonic sonar tone (18–20.5 kHz) and asks "Was this you?" on the dashboard. No audio is recorded, and everything stays on your local network.
+> Built at **BCHacks 2026**.
 
-- **Dashboard:** `/dashboard` (live traces, alerts, anomaly log, sensor health)
+Ultrasense turns the old laptops and phones in your drawer into camera-free home sensors. Open a page on a device, leave it in a room, and it listens for movement with sound you can't hear. If something moves while you're away, an AI assistant named Alfred phones you to check you're safe.
+
+## What it does
+
+- **Sonar, not cameras.** Each sensor first scans its room's background noise, then plays a near-ultrasonic tone (18–20.5 kHz) and watches how the echo changes. Movement disturbs the echo. No audio is recorded, and everything stays on your local network.
+- **"Was this you?"** When a sensor notices motion, the dashboard raises an alert so you can confirm or dismiss it. Everything lands in an anomaly log.
+- **Alfred voice check-ins (vacation mode).** Turn on vacation mode before a trip. When a sensor sees motion, Alfred calls your phone and has a real conversation, not an IVR menu: he tells you which room and what he noticed, asks if you're safe, then helps you decide whether it was you, a false alarm, or something that needs emergency services. You can interrupt him and talk naturally. He won't claim to have called 911 for you, and if you ask whether he's an AI, he answers honestly.
+
+## Where to look
+
+- **Dashboard:** `/dashboard` (live traces, alerts, anomaly log, sensor health, vacation mode toggle)
 - **Sensor:** `/sensor` (open it on the device you want to use as a sensor)
-- **Vacation mode:** motion alerts call `NIGHT_WATCH_ALERT_PHONE`. With `BLAND_AI_API_KEY`, Alfred runs a natural Bland AI safety check-in. Without it, Twilio places a static Polly readout (needs the Twilio env vars).
+- **Alfred calls:** set `NIGHT_WATCH_ALERT_PHONE` and `BLAND_AI_API_KEY` (from [Bland AI](https://app.bland.ai)) in `.env.local`. Without a Bland key, calls fall back to a static Twilio readout, which needs the `TWILIO_*` vars. See `.env.example`. The call logic lives in `lib/night-watch/bland-voice.ts` and `lib/night-watch/vacation.ts`.
 - **Running a demo, phone certificates, tuning:** [docs/planning/night-watch/runbook.md](docs/planning/night-watch/runbook.md)
 
 **Stack:** Next.js 16 · React 19 · TypeScript 7 · shadcn/ui (base-lyra, on Base UI) · Supabase · Tailwind v4 · pnpm
