@@ -52,10 +52,10 @@ mkdir -p certificates/lan
 $MKCERT -cert-file certificates/lan/cert.pem -key-file certificates/lan/key.pem \
   localhost 127.0.0.1 ::1 "$(scutil --get LocalHostName).local" "$(ipconfig getifaddr en0)"
 
-pnpm dev -H :: --experimental-https \
-  --experimental-https-key certificates/lan/key.pem \
-  --experimental-https-cert certificates/lan/cert.pem
+pnpm dev:demo
 ```
+
+`pnpm dev:demo` runs `next dev -H :: --experimental-https` with the certificate above.
 
 - `-H ::` listens on IPv6 as well as IPv4. Phone hotspots are often IPv6-only, and `-H 0.0.0.0` is IPv4-only.
 - `next.config.ts` allows `*.local` dev origins. Without that, phones get the page but none of its JavaScript, so nothing is clickable.

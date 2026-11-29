@@ -12,6 +12,7 @@
     "db:types": "node scripts/db-types.mjs",
     "db:types:check": "node scripts/db-types.mjs --check",
     "dev": "next dev",
+    "dev:demo": "next dev -H :: --experimental-https --experimental-https-key certificates/lan/key.pem --experimental-https-cert certificates/lan/cert.pem",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "oxlint",
