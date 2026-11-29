@@ -59,11 +59,11 @@ const HookInner = () => {
           color: "#a1a1aa",
           textAlign: "center",
           marginTop: 28,
-          opacity: interpolate(frame, [1.6 * fps, 2.3 * fps], [0, 1], {
+          opacity: interpolate(frame, [2.6 * fps, 3.2 * fps], [0, 1], {
             extrapolateLeft: "clamp",
             extrapolateRight: "clamp",
           }),
-          translate: interpolate(frame, [1.6 * fps, 2.5 * fps], ["0px 30px", "0px 0px"], {
+          translate: interpolate(frame, [2.6 * fps, 3.4 * fps], ["0px 30px", "0px 0px"], {
             extrapolateLeft: "clamp",
             extrapolateRight: "clamp",
             easing: Easing.bezier(0.16, 1, 0.3, 1),

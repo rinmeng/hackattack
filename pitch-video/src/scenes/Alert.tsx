@@ -89,7 +89,7 @@ const AlertInner = () => {
               backgroundColor: "#fafafa",
               padding: "22px 48px",
               borderRadius: 18,
-              scale: interpolate(frame, [2.4 * fps, 2.55 * fps, 2.8 * fps], [1, 0.92, 1], {
+              scale: interpolate(frame, [5.2 * fps, 5.35 * fps, 5.6 * fps], [1, 0.92, 1], {
                 extrapolateLeft: "clamp",
                 extrapolateRight: "clamp",
                 output: "perceptual-scale",
@@ -108,7 +108,7 @@ const AlertInner = () => {
           fontSize: 44,
           color: "#a1a1aa",
           marginTop: 48,
-          opacity: interpolate(frame, [2.8 * fps, 3.3 * fps], [0, 1], {
+          opacity: interpolate(frame, [5.6 * fps, 6.1 * fps], [0, 1], {
             extrapolateLeft: "clamp",
             extrapolateRight: "clamp",
           }),

@@ -61,10 +61,10 @@ const PrivacyInner = () => {
         Private by design.
       </Interactive.Div>
       <div style={{ display: "flex", gap: 32, width: 1680 }}>
-        <Stat value="0" label="cameras" delay={0.6} />
-        <Stat value="0" label="seconds of audio recorded" delay={0.9} />
-        <Stat value="100%" label="on your local network" delay={1.2} />
-        <Stat value="$0" label="of new hardware" delay={1.5} />
+        <Stat value="0" label="cameras" delay={0.4} />
+        <Stat value="0" label="seconds of audio recorded" delay={1.5} />
+        <Stat value="100%" label="on your local network" delay={2.9} />
+        <Stat value="$0" label="of new hardware" delay={4.2} />
       </div>
     </>
   );

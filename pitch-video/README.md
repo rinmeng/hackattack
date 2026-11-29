@@ -1,54 +1,30 @@
-# Remotion video
+# Ultrasense pitch video
 
-<p align="center">
-  <a href="https://github.com/remotion-dev/logo">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://github.com/remotion-dev/logo/raw/main/animated-logo-banner-dark.apng">
-      <img alt="Animated Remotion Logo" src="https://github.com/remotion-dev/logo/raw/main/animated-logo-banner-light.gif">
-    </picture>
-  </a>
-</p>
-
-Welcome to your Remotion project!
+A ~43 s, 1080p pitch for Ultrasense, made with [Remotion](https://www.remotion.dev). It's a
+standalone project with its own dependencies; the app in the repo root doesn't use it.
 
 ## Commands
 
-**Install Dependencies**
-
 ```console
-npm i --loglevel=error
+pnpm install                                   # install dependencies
+pnpm dev                                       # open Remotion Studio to preview and edit
+pnpm exec remotion render UltrasensePitch out/ultrasense-pitch.mp4   # render the MP4
 ```
 
-**Start Preview**
+## Audio
 
-```console
-npm run dev
-```
+The voiceover and music are committed in `public/audio/`, so rendering needs no API key.
 
-**Render video**
-
-```console
-npx remotion render
-```
-
-**Upgrade Remotion**
-
-```console
-npx remotion upgrade
-```
-
-## Docs
-
-Get started with Remotion by reading the [fundamentals page](https://www.remotion.dev/docs/the-fundamentals).
-
-## Help
-
-We provide help on our [Discord server](https://discord.gg/6VzzNDwUwV).
-
-## Issues
-
-Found an issue with Remotion? [File an issue here](https://github.com/remotion-dev/remotion/issues/new).
+- **Voiceover** (`vo-*.mp3`, one per scene): ElevenLabs text to speech. Edit the lines in
+  `scripts/generate-audio.mts`, then run `pnpm audio`. It needs `ELEVENLABS_API_KEY` in
+  `.env`; to get one, run `pnpm dlx @elevenlabs/cli@latest onboard init` in this folder.
+  If a line gets longer, lengthen its scene in `src/PitchVideo.tsx` and `src/Root.tsx`.
+- **Music** (`music.mp3`): synthesized locally by `pnpm music [seconds]`, so there's
+  nothing to license. `pnpm audio music` generates it with ElevenLabs instead, which
+  needs a paid ElevenLabs plan.
 
 ## License
 
-Note that for some entities a company license is needed. [Read the terms here](https://github.com/remotion-dev/remotion/blob/main/LICENSE.md).
+Remotion is free for teams of up to 3; larger companies need a
+[company license](https://github.com/remotion-dev/remotion/blob/main/LICENSE.md).
+ElevenLabs' free plan requires crediting ElevenLabs for commercial use.

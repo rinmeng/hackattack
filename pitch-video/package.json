@@ -11,13 +11,16 @@
   "dependencies": {
     "@remotion/cli": "4.0.547",
     "@remotion/google-fonts": "4.0.547",
+    "@remotion/media": "4.0.547",
     "@remotion/transitions": "4.0.547",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "remotion": "4.0.547"
   },
   "devDependencies": {
+    "@elevenlabs/elevenlabs-js": "^2.80.0",
     "@remotion/eslint-config-flat": "4.0.547",
+    "@types/node": "^24.19.4",
     "@types/react": "19.3.0",
     "@types/web": "0.0.166",
     "eslint": "10.15.0",
@@ -28,7 +31,9 @@
     "dev": "remotion studio",
     "build": "remotion bundle",
     "upgrade": "remotion upgrade",
-    "lint": "eslint src && tsc"
+    "lint": "eslint src && tsc",
+    "audio": "node --env-file=.env scripts/generate-audio.mts",
+    "music": "node scripts/make-music.mts"
   },
   "allowScripts": {
     "esbuild": false

@@ -51,7 +51,7 @@ const RevealInner = () => {
           fontSize: 60,
           color: "#d4d4d8",
           marginTop: 40,
-          opacity: interpolate(frame, [1.4 * fps, 2 * fps], [0, 1], {
+          opacity: interpolate(frame, [2 * fps, 2.6 * fps], [0, 1], {
             extrapolateLeft: "clamp",
             extrapolateRight: "clamp",
           }),
@@ -68,7 +68,7 @@ const RevealInner = () => {
           color: "#71717a",
           letterSpacing: "0.18em",
           marginTop: 36,
-          opacity: interpolate(frame, [2 * fps, 2.6 * fps], [0, 1], {
+          opacity: interpolate(frame, [3.2 * fps, 3.8 * fps], [0, 1], {
             extrapolateLeft: "clamp",
             extrapolateRight: "clamp",
           }),

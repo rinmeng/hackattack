@@ -9,14 +9,14 @@ import { Privacy } from "./scenes/Privacy";
 import { Problem } from "./scenes/Problem";
 import { Reveal } from "./scenes/Reveal";
 
-// 945 frames = (120 + 120 + 135 + 210 + 150 + 150 + 150) − 6 crossfades × 15 = 31.5 s
+// 1295 frames = (170 + 140 + 165 + 335 + 205 + 200 + 170) − 6 crossfades × 15 ≈ 43.2 s
 export const RemotionRoot: React.FC = () => {
   return (
     <>
       <Composition
         id="UltrasensePitch"
         component={PitchVideo}
-        durationInFrames={945}
+        durationInFrames={1295}
         fps={30}
         width={1920}
         height={1080}
@@ -25,7 +25,7 @@ export const RemotionRoot: React.FC = () => {
         <Composition
           id="Hook"
           component={Hook}
-          durationInFrames={120}
+          durationInFrames={170}
           fps={30}
           width={1920}
           height={1080}
@@ -34,7 +34,7 @@ export const RemotionRoot: React.FC = () => {
         <Composition
           id="Problem"
           component={Problem}
-          durationInFrames={120}
+          durationInFrames={140}
           fps={30}
           width={1920}
           height={1080}
@@ -43,7 +43,7 @@ export const RemotionRoot: React.FC = () => {
         <Composition
           id="Reveal"
           component={Reveal}
-          durationInFrames={135}
+          durationInFrames={165}
           fps={30}
           width={1920}
           height={1080}
@@ -52,7 +52,7 @@ export const RemotionRoot: React.FC = () => {
         <Composition
           id="HowItWorks"
           component={HowItWorks}
-          durationInFrames={210}
+          durationInFrames={335}
           fps={30}
           width={1920}
           height={1080}
@@ -61,7 +61,7 @@ export const RemotionRoot: React.FC = () => {
         <Composition
           id="Alert"
           component={Alert}
-          durationInFrames={150}
+          durationInFrames={205}
           fps={30}
           width={1920}
           height={1080}
@@ -70,7 +70,7 @@ export const RemotionRoot: React.FC = () => {
         <Composition
           id="Privacy"
           component={Privacy}
-          durationInFrames={150}
+          durationInFrames={200}
           fps={30}
           width={1920}
           height={1080}
@@ -79,7 +79,7 @@ export const RemotionRoot: React.FC = () => {
         <Composition
           id="Outro"
           component={Outro}
-          durationInFrames={150}
+          durationInFrames={170}
           fps={30}
           width={1920}
           height={1080}

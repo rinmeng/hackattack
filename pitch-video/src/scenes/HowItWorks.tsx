@@ -34,11 +34,11 @@ const HowItWorksInner = () => {
             borderRadius: 32,
             backgroundColor: "#fafafa",
             boxShadow: "0 0 60px rgba(250,250,250,0.5)",
-            opacity: interpolate(frame, [2.5 * fps, 3 * fps], [0, 1], {
+            opacity: interpolate(frame, [4.9 * fps, 5.4 * fps], [0, 1], {
               extrapolateLeft: "clamp",
               extrapolateRight: "clamp",
             }),
-            translate: interpolate(frame, [2.5 * fps, 5 * fps], ["360px -40px", "200px 60px"], {
+            translate: interpolate(frame, [4.9 * fps, 7.2 * fps], ["360px -40px", "200px 60px"], {
               extrapolateLeft: "clamp",
               extrapolateRight: "clamp",
               easing: Easing.bezier(0.42, 0, 0.58, 1),
@@ -57,11 +57,11 @@ const HowItWorksInner = () => {
             backgroundColor: "#fafafa",
             padding: "12px 24px",
             borderRadius: 999,
-            opacity: interpolate(frame, [4.2 * fps, 4.6 * fps], [0, 1], {
+            opacity: interpolate(frame, [6.4 * fps, 6.8 * fps], [0, 1], {
               extrapolateLeft: "clamp",
               extrapolateRight: "clamp",
             }),
-            scale: interpolate(frame, [4.2 * fps, 4.8 * fps], [0.8, 1], {
+            scale: interpolate(frame, [6.4 * fps, 7 * fps], [0.8, 1], {
               extrapolateLeft: "clamp",
               extrapolateRight: "clamp",
               easing: Easing.spring({ damping: 12 }),
@@ -128,11 +128,11 @@ const HowItWorksInner = () => {
             fontSize: 44,
             lineHeight: 1.3,
             color: "#d4d4d8",
-            opacity: interpolate(frame, [1 * fps, 1.5 * fps], [0, 1], {
+            opacity: interpolate(frame, [0.6 * fps, 1.1 * fps], [0, 1], {
               extrapolateLeft: "clamp",
               extrapolateRight: "clamp",
             }),
-            translate: interpolate(frame, [1 * fps, 1.6 * fps], ["30px 0px", "0px 0px"], {
+            translate: interpolate(frame, [0.6 * fps, 1.2 * fps], ["30px 0px", "0px 0px"], {
               extrapolateLeft: "clamp",
               extrapolateRight: "clamp",
               easing: Easing.bezier(0.16, 1, 0.3, 1),
@@ -149,11 +149,11 @@ const HowItWorksInner = () => {
             fontSize: 44,
             lineHeight: 1.3,
             color: "#d4d4d8",
-            opacity: interpolate(frame, [2.6 * fps, 3.1 * fps], [0, 1], {
+            opacity: interpolate(frame, [4.9 * fps, 5.4 * fps], [0, 1], {
               extrapolateLeft: "clamp",
               extrapolateRight: "clamp",
             }),
-            translate: interpolate(frame, [2.6 * fps, 3.2 * fps], ["30px 0px", "0px 0px"], {
+            translate: interpolate(frame, [4.9 * fps, 5.5 * fps], ["30px 0px", "0px 0px"], {
               extrapolateLeft: "clamp",
               extrapolateRight: "clamp",
               easing: Easing.bezier(0.16, 1, 0.3, 1),
@@ -170,11 +170,11 @@ const HowItWorksInner = () => {
             fontSize: 44,
             lineHeight: 1.3,
             color: "#d4d4d8",
-            opacity: interpolate(frame, [4.2 * fps, 4.7 * fps], [0, 1], {
+            opacity: interpolate(frame, [8.8 * fps, 9.3 * fps], [0, 1], {
               extrapolateLeft: "clamp",
               extrapolateRight: "clamp",
             }),
-            translate: interpolate(frame, [4.2 * fps, 4.8 * fps], ["30px 0px", "0px 0px"], {
+            translate: interpolate(frame, [8.8 * fps, 9.4 * fps], ["30px 0px", "0px 0px"], {
               extrapolateLeft: "clamp",
               extrapolateRight: "clamp",
               easing: Easing.bezier(0.16, 1, 0.3, 1),
