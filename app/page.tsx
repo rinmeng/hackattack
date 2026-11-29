@@ -22,6 +22,28 @@ import { Slide, SlideDeck } from '@/components/Slide';
 import { SlideDots } from '@/components/SlideDots';
 import { Text } from '@/components/Text';
 import { Badge, Button } from '@/components/ui';
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '@/config/site';
+
+// Structured data so search engines can describe the app in results.
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: SITE_NAME,
+  url: SITE_URL,
+  description: SITE_DESCRIPTION,
+  applicationCategory: 'SecurityApplication',
+  operatingSystem: 'Any (modern web browser)',
+  browserRequirements: 'Requires a microphone and speaker; HTTPS for sensor access.',
+  isAccessibleForFree: true,
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  featureList: [
+    'Camera-free motion detection',
+    'Near-ultrasonic Doppler sonar (18–20.5 kHz)',
+    'No audio recorded or uploaded',
+    'Runs on your local network',
+    '“Was this you?” alerts with an answer log',
+  ],
+};
 
 const slides = [
   { id: 'intro', label: 'Intro' },
@@ -44,7 +66,7 @@ const steps = [
     icon: Smartphone,
     title: 'Place a sensor',
     description:
-      'Open the sensor page on an old phone or laptop and leave it in a room that should be empty at night. No app to install.',
+      'Open the sensor page on an old phone or laptop and leave it in a room that should be empty: overnight, at work, or while you’re on vacation. No app to install.',
   },
   {
     icon: ScanLine,
@@ -96,6 +118,14 @@ const startSteps = [
 export default function Home() {
   return (
     <SlideDeck>
+      <script
+        type='application/ld+json'
+        // Escape "<" so the JSON can't close the script tag early.
+        // oxlint-disable-next-line react/no-danger -- static JSON-LD built from constants
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c'),
+        }}
+      />
       <SlideDots slides={slides} />
 
       {/* 1. Intro */}
@@ -126,7 +156,7 @@ export default function Home() {
               size='lg'
               className='fade-in-from-bottom max-w-xl delay-[200ms]'
             >
-              Night Watch turns spare phones and laptops into private night sensors. They
+              Night Watch turns spare phones and laptops into private home sensors. They
               send out a near-ultrasonic tone, catch the Doppler shift when something
               moves, and ask you &ldquo;Was this you?&rdquo;. No cameras, and no audio is
               ever recorded.
@@ -190,7 +220,7 @@ export default function Home() {
               How it works
             </Text>
             <Text variant='hd-xl' as='h2' className='tracking-tight'>
-              From a drawer gadget to a night sensor in three steps
+              From a drawer gadget to a home sensor in three steps
             </Text>
           </Reveal>
           <ol className='relative grid gap-12 lg:grid-cols-3 lg:gap-10'>
@@ -293,7 +323,7 @@ export default function Home() {
               Got a spare device?
             </Text>
             <Text variant='muted' size='lg' className='max-w-xl'>
-              Put it to work tonight. It takes about a minute.
+              Put it to work tonight, or before your next trip. It takes about a minute.
             </Text>
           </Reveal>
           <ol className='grid w-full max-w-4xl gap-4 sm:grid-cols-3'>
