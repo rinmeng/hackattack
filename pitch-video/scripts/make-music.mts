@@ -1,21 +1,25 @@
 // Synthesizes the background music locally (ElevenLabs' music API needs a paid plan):
 // an ambient chord pad with a soft sonar ping, and a beat that drops in when the logo is revealed.
 //
-//   pnpm music [seconds]   # default 44, writes public/audio/music.mp3
+//   pnpm music [seconds]   # default 70, writes public/audio/music.mp3
 //
 // The tempo is chosen so beats line up with the video: the beat starts on beat 16 (9.33 s, the
-// Reveal scene) and stops on beat 64 (37.33 s, just before the Outro's hit). If scene lengths in
-// src/PitchVideo.tsx change, update BEAT_START and BEAT_END.
+// Reveal scene), drops out for the Alfred phone call (beats 54–96, 31.5–56 s) so the voices
+// stay clear, and stops on beat 106 (61.8 s, just before the Outro's hit at 62.4 s). If scene lengths in
+// src/PitchVideo.tsx change, update GROOVE.
 import { fileURLToPath } from "node:url";
 import { makeFilter, makeRandom, RATE, reverb, saveMp3 } from "./lib/audio.mts";
 
-const seconds = Number(process.argv[2] ?? 44);
+const seconds = Number(process.argv[2] ?? 70);
 const out = fileURLToPath(new URL("../public/audio/music.mp3", import.meta.url));
 const length = Math.round(seconds * RATE);
 
 const BEAT = 7 / 12; // seconds per beat (≈103 BPM), 17.5 video frames
-const BEAT_START = 16; // Reveal
-const BEAT_END = 64; // Outro
+// [first beat, last beat) ranges where the drums play.
+const GROOVE = [
+  [16, 54], // Reveal → end of the dashboard alert
+  [96, 106], // Privacy → Outro
+];
 const HATS_START = 24;
 
 // Am7 → Fmaj7 → Cmaj7 → G6, two bars (8 beats) each, looping.
@@ -37,7 +41,7 @@ for (let i = 0; i < length; i++) {
   const t = i / RATE;
   const beat = t / BEAT;
   const sinceBeat = (beat % 1) * BEAT;
-  const inGroove = beat >= BEAT_START && beat < BEAT_END;
+  const inGroove = GROOVE.some(([from, to]) => beat >= from && beat < to);
 
   // Pad: each chord swells in and out; two slightly detuned sines per note.
   const chord = CHORDS[Math.floor(t / CHORD_SECONDS) % CHORDS.length];

@@ -122,3 +122,24 @@ const save = (name: string, channels: Float32Array[], peakDb = -1) => {
   });
   save("glitch", stereo(mono), -6);
 }
+
+// Ring: two "ring-ring" bursts of a classic dual-tone phone trill.
+{
+  const mono = render(2.2, (t) => {
+    const inBurst = (t % 1.2 < 0.35 || (t % 1.2 > 0.45 && t % 1.2 < 0.8)) && t < 2.0;
+    const trill = 0.5 + 0.5 * Math.sign(Math.sin(2 * Math.PI * 20 * t));
+    return inBurst ? trill * (Math.sin(2 * Math.PI * 440 * t) + Math.sin(2 * Math.PI * 480 * t)) : 0;
+  });
+  save("ring", stereo(mono, [41, 53], 0.15), -6);
+}
+
+// Hang-up: three short descending beeps.
+{
+  const notes = [987.8, 784, 659.3];
+  const mono = render(0.75, (t) => {
+    const n = Math.floor(t / 0.22);
+    const local = t - n * 0.22;
+    return n < 3 && local < 0.16 ? Math.sin(2 * Math.PI * notes[n] * t) * Math.min(1, local / 0.005, (0.16 - local) / 0.01) : 0;
+  });
+  save("hangup", stereo(mono), -6);
+}
