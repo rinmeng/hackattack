@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Missing CallSid.' }, { status: 400 });
   }
 
-  const opening = openingPrompt(room);
+  const opening = openingPrompt(room, reason);
   putVoiceSession(callSid, {
     room,
     reason,

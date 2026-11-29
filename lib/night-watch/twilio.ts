@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { SITE_NAME } from '@/config/site';
+
 import { isAlfredVoiceConfigured } from './alfred-voice';
 
 /** True when every env var a call needs is set. */
@@ -131,10 +133,19 @@ export function twimlResponse(inner: string): Response {
   );
 }
 
+/** Natural-sounding Polly neural voice for Alfred check-ins (closer to human than alice). */
+const ALFRED_SAY_VOICE = 'Polly.Joanna-Neural';
+
 export function sayGather(say: string, gatherUrl: string): string {
-  return `<Say voice="alice">${escapeXml(say)}</Say><Gather input="speech" action="${escapeXml(gatherUrl)}" method="POST" timeout="4" speechTimeout="auto"><Say voice="alice">I'm listening.</Say></Gather><Say voice="alice">I did not catch a reply. Goodbye.</Say><Hangup/>`;
+  // No "I'm listening" filler — Alfred waits silently after the question, like a real call.
+  return (
+    `<Say voice="${ALFRED_SAY_VOICE}">${escapeXml(say)}</Say>` +
+    `<Gather input="speech" action="${escapeXml(gatherUrl)}" method="POST" timeout="6" speechTimeout="auto"></Gather>` +
+    `<Say voice="${ALFRED_SAY_VOICE}">I didn't catch that — I'll let you go. Check the ${SITE_NAME} dashboard if you need to. Take care.</Say>` +
+    `<Hangup/>`
+  );
 }
 
 export function sayHangup(say: string): string {
-  return `<Say voice="alice">${escapeXml(say)}</Say><Hangup/>`;
+  return `<Say voice="${ALFRED_SAY_VOICE}">${escapeXml(say)}</Say><Hangup/>`;
 }

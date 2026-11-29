@@ -38,7 +38,7 @@ export async function POST(request: Request) {
   if (!session) {
     return twimlResponse(
       sayHangup(
-        `Sorry, this ${SITE_NAME} check-in expired. Check your dashboard. Goodbye.`
+        `Sorry — this ${SITE_NAME} check-in timed out. Check your dashboard when you can. Take care.`
       )
     );
   }
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
     deleteVoiceSession(callSid);
     return twimlResponse(
       sayHangup(
-        'This check-in has reached its turn limit. Check your dashboard. Goodbye.'
+        `We've been on a bit — I'll wrap up here. Check your ${SITE_NAME} dashboard if you need more. Talk soon.`
       )
     );
   }

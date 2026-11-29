@@ -1,9 +1,13 @@
 import 'server-only';
 
 import { SITE_NAME } from '@/config/site';
+
 /**
  * Alfred-style Hugging Face Llama turns for vacation-mode phone check-ins.
- * Same router path Alfred uses: router.huggingface.co + Llama-3.1-8B-Instruct.
+ *
+ * Conversation design mirrors Alfred Financial Intelligence's voice agent
+ * (voice-server/negotiation_llm.py): named identity, natural openings,
+ * contractions, short turns, no IVR menus, listen-then-respond.
  */
 
 const HF_API_URL = 'https://router.huggingface.co/v1/chat/completions';
@@ -22,12 +26,19 @@ export function isAlfredVoiceConfigured(): boolean {
   return Boolean(process.env.HF_TOKEN?.trim());
 }
 
-export function openingPrompt(room: string): string {
-  return `Hi, this is ${SITE_NAME}. There's a trip in the ${room}. Are you safe?`;
+/**
+ * Opening when the callee picks up.
+ * Alfred-style guide: greet as Alfred, why you're calling, then the safety ask —
+ * short enough for phone TTS, not a script dump.
+ */
+export function openingPrompt(room: string, reason?: string): string {
+  const what = reason?.trim() || 'a trip';
+  return `Hey — it's Alfred with ${SITE_NAME}. Sorry to bother you. We noticed ${what} in the ${room} while vacation mode's on. Quick check — are you safe right now?`;
 }
 
+/** Soft next-step ask — options woven in, not a numbered IVR menu. */
 function optionsPrompt(room: string): string {
-  return `Got it. Based on that alert in the ${room}, say one of these: one, that was me or a false alarm; two, keep watching; three, I need help; or four, call emergency services. Which one?`;
+  return `For that alert in the ${room}, was that you or a false alarm? Or should I keep watching? If you need help, just say so.`;
 }
 
 function localReply(
@@ -36,59 +47,40 @@ function localReply(
 ): { say: string; done: boolean } {
   const text = userText.toLowerCase();
   if (session.phase === 'safety') {
-    const unsafe = /\b(no|not safe|hurt|help|danger|intruder|scared)\b/.test(text);
+    const unsafe =
+      /\b(no|not safe|hurt|help|danger|intruder|scared|someone'?s here)\b/.test(text) &&
+      !/\b(i'?m (fine|ok|okay|good|safe)|yes|yeah|yep)\b/.test(text);
     const say = unsafe
-      ? `I'm staying with you. ${optionsPrompt(session.room)} If you need help now, say I need help.`
-      : `Good. ${optionsPrompt(session.room)}`;
+      ? `Okay, I'm with you. ${optionsPrompt(session.room)}`
+      : `Good — glad you're alright. ${optionsPrompt(session.room)}`;
     session.phase = 'options';
     return { say, done: false };
   }
 
-  if (/\b(help|emergency|911|police)\b/.test(text)) {
+  if (/\b(help|emergency|911|police|ambulance)\b/.test(text)) {
     session.phase = 'done';
     return {
-      say: `Okay. Use your phone to dial emergency services now. ${SITE_NAME} logged this alert. Goodbye.`,
+      say: `Got it. Use your phone and call emergency services if you need to — I've logged this on ${SITE_NAME}. Take care.`,
       done: true,
     };
   }
-  if (/\b(me|false alarm|that was me|pet|nothing)\b/.test(text)) {
+  if (/\b(me|false alarm|that was me|it was me|pet|nothing|all good|i'?m fine)\b/.test(text)) {
     session.phase = 'done';
     return {
-      say: 'Okay, marking this as you or a false alarm. Sensors stay armed. Goodbye.',
+      say: "Gotcha — I'll treat that as you or a false alarm. Sensors stay on. Talk soon.",
       done: true,
     };
   }
-  if (/\b(keep watching|watch|continue)\b/.test(text)) {
+  if (/\b(keep watching|keep an eye|watch|continue|stay on)\b/.test(text)) {
     session.phase = 'done';
     return {
-      say: 'Okay, leaving the alert open and keeping watch. Goodbye.',
-      done: true,
-    };
-  }
-  if (/\b(one|1)\b/.test(text)) {
-    session.phase = 'done';
-    return {
-      say: 'Okay, marking this as you or a false alarm. Goodbye.',
-      done: true,
-    };
-  }
-  if (/\b(two|2)\b/.test(text)) {
-    session.phase = 'done';
-    return {
-      say: 'Okay, keeping watch. Goodbye.',
-      done: true,
-    };
-  }
-  if (/\b(three|3|four|4)\b/.test(text)) {
-    session.phase = 'done';
-    return {
-      say: `Okay. Use your phone for emergency help if you need it. ${SITE_NAME} logged this. Goodbye.`,
+      say: "Alright, I'll leave that alert open and keep watching. Hang in there.",
       done: true,
     };
   }
 
   return {
-    say: `I didn't catch that. ${optionsPrompt(session.room)}`,
+    say: `Sorry, I didn't quite catch that. ${optionsPrompt(session.room)}`,
     done: false,
   };
 }
@@ -97,18 +89,40 @@ async function llamaSay(session: VoiceSession, userText: string): Promise<string
   const token = process.env.HF_TOKEN?.trim();
   if (!token) return null;
 
-  const system = `You are ${SITE_NAME} on a phone call during vacation mode. Speak like Alfred's voice agent: short, human, contractions, 1-3 sentences.
+  const system = `You are Alfred with ${SITE_NAME}, on a live phone call during vacation mode.
+
+YOUR IDENTITY:
+- Your name is Alfred. You call from ${SITE_NAME} (home sensor alerts).
+- You sound like a calm, capable person who knows the homeowner — not a call center, not an IVR.
 
 CONTEXT:
 - Room: ${session.room}
 - Alert: ${session.reason}
 - Phase: ${session.phase}
 
-HARD FLOW:
-1. First ask if they are safe (already done if phase is options or done).
-2. Then offer: false alarm / that was me, keep watching, I need help, call emergency services.
-3. When they choose, confirm briefly and end.
-Never claim you already dialed emergency services. Never say you are an AI.
+YOUR OBJECTIVE:
+- Phase "safety": make sure they are okay. Ask naturally if needed; if they already said they're fine or not, move on.
+- Phase "options": help them decide what to do about the alert — false alarm / that was me, keep watching, or they need help / emergency.
+- Phase "done": confirm briefly and end warmly. Do not keep asking questions.
+
+HOW TO SPEAK (match Alfred Financial Intelligence's voice agent):
+- Sound like a real person on the phone, not a script reader.
+- Keep replies to 1–3 short sentences, then let them talk.
+- Use contractions: I'm, we've, that's, you'd.
+- Use natural acknowledgments: "gotcha", "okay yeah", "alright", "I hear you", "totally fair".
+- Do NOT list numbered menus ("press one", "say one, two, three"). Weave choices into normal speech.
+- Do NOT front-load every option every turn. Ask one clear question.
+- Match their energy — if they're terse, be terse; if they're rattled, slow down and stay with them.
+- Never say you are an AI, a bot, or an automated system.
+- Never claim you already dialed emergency services. You can urge them to call; you log the alert.
+- Never say "I'm listening." Just pause after your question.
+- If they go off-topic, gently steer back to safety or the alert.
+
+CONVERSATION FLOW:
+1. You already opened as Alfred and asked if they're safe (if phase is still safety, finish that).
+2. Once they're safe (or they've said they're not), talk through what to do about the alert in plain language.
+3. When they've chosen, confirm in one line and say goodbye naturally ("talk soon", "take care") — not a stiff "Goodbye."
+
 Return ONLY JSON: {"say":"...","done":true|false,"phase":"safety"|"options"|"done"}`;
 
   const messages = [
@@ -130,7 +144,7 @@ Return ONLY JSON: {"say":"...","done":true|false,"phase":"safety"|"options"|"don
       model: process.env.HF_MODEL?.trim() || DEFAULT_HF_MODEL,
       messages,
       max_tokens: 180,
-      temperature: 0.4,
+      temperature: 0.55,
       response_format: { type: 'json_object' },
     }),
     signal: AbortSignal.timeout(12_000),
