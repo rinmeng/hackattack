@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { MoonStar } from 'lucide-react';
+import { Radar } from 'lucide-react';
 
 import { Button } from '@/components/ui';
 import { cn } from '@/lib/utils';
@@ -25,8 +25,8 @@ export function Logo({ className, iconSize = 20, showText = true, onClick }: Log
         />
       }
     >
-      <MoonStar size={iconSize} style={{ width: iconSize, height: iconSize }} />
-      {showText && <span className='font-semibold tracking-tight'>Night Watch</span>}
+      <Radar size={iconSize} style={{ width: iconSize, height: iconSize }} />
+      {showText && <span className='font-semibold tracking-tight'>Ultrasense</span>}
     </Button>
   );
 }

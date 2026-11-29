@@ -279,7 +279,7 @@ const CHUNK = 10 * MINUTE;
 const startedAt = Date.now();
 
 console.log(
-  `Night Watch simulator → ${baseUrl}\n` +
+  `Ultrasense simulator → ${baseUrl}\n` +
     `  ${days} day(s): ${new Date(start).toLocaleString()} → ${new Date(end).toLocaleString()}\n` +
     `  ${DEVICES.length} devices, ${blocks.length} activity blocks`
 );

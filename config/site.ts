@@ -1,6 +1,6 @@
 // Site identity used for metadata, the share image, the sitemap and structured data.
 
-export const SITE_NAME = 'Night Watch';
+export const SITE_NAME = 'Ultrasense';
 
 export const SITE_TAGLINE = 'Your old phone is now a sonar.';
 
