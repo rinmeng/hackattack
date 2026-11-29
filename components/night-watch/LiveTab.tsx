@@ -84,7 +84,6 @@ export function LiveTab({ activity }: LiveTabProps) {
     return {
       sonar,
       now,
-      liveFeed: frames.length > 0,
       points: source.map((f) => ({
         t: f.t,
         v: sonar ? f.velocity : f.rms,
@@ -183,28 +182,18 @@ export function LiveTab({ activity }: LiveTabProps) {
                 </CardDescription>
               </CardHeader>
               <CardContent className='grid grid-cols-2 gap-2'>
-                <div className='col-span-2 flex flex-col gap-1'>
+                <div className='col-span-2'>
                   {(() => {
                     const trace = traceFor(d);
                     return (
-                      <>
-                        <VelocityTrace
-                          variant='scope'
-                          kind={trace.sonar ? 'velocity' : 'level'}
-                          now={trace.now}
-                          paused={!d.online}
-                          points={trace.points}
-                          markers={trace.markers}
-                        />
-                        <Text variant='caption' size='xs'>
-                          {!d.online
-                            ? `Disconnected · last data ${fmtAgo(d.device.last_seen_at, serverTime)}`
-                            : trace.liveFeed
-                              ? 'Live (10 frames a second)'
-                              : 'Stored 1 s readings (start the sensor again to get the live feed)'}
-                          {trace.sonar ? '' : ' · level shown: no sonar on this device'}
-                        </Text>
-                      </>
+                      <VelocityTrace
+                        variant='scope'
+                        kind={trace.sonar ? 'velocity' : 'level'}
+                        now={trace.now}
+                        paused={!d.online}
+                        points={trace.points}
+                        markers={trace.markers}
+                      />
                     );
                   })()}
                 </div>
@@ -227,9 +216,6 @@ export function LiveTab({ activity }: LiveTabProps) {
                     }))}
                     markers={traceFor(d).markers}
                   />
-                  <Text variant='caption' size='xs'>
-                    Last minute (stored 1 s readings)
-                  </Text>
                 </div>
                 <StatTile label='Level' value={r ? `${r.rms_peak.toFixed(1)} dB` : '—'} />
                 <StatTile label='Motion' value={r ? r.motion.toFixed(0) : '—'} />
