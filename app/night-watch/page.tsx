@@ -17,7 +17,9 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Dashboard',
-  description: 'Camera-free night sensors from old laptops and phones.',
+  robots: { index: false, follow: false },
+  alternates: { canonical: '/night-watch' },
+  description: 'Camera-free home sensors from old laptops and phones.',
 };
 
 const TABS = [
