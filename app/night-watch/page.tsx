@@ -16,7 +16,7 @@ import { loadDashboard } from '@/lib/night-watch/dashboard';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Afterlife Night Watch',
+  title: 'Dashboard',
   description: 'Camera-free night sensors from old laptops and phones.',
 };
 
@@ -35,7 +35,7 @@ export default async function NightWatchPage() {
     >
       <div className='flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between'>
         <div className='flex flex-col gap-1'>
-          <Text variant='hd-lg'>Afterlife Night Watch</Text>
+          <Text variant='hd-lg'>Night Watch</Text>
           <Text variant='muted' size='sm'>
             Old laptops and phones as camera-free sensors. Each one scans its room&apos;s
             background noise when it starts, then asks &ldquo;Was this you?&rdquo; about

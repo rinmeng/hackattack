@@ -63,6 +63,8 @@ Each phase is one or more small commits on `feature/afterlife-night-watch`.
 - 2026-11-28: Sonar motion is now gated on the device, following `feature/afterlife-sonar`: a guard-band noise check, echo energy above a still baseline, a signed energy-centroid shift and 8 consecutive checks. Velocity uses the echo energy rather than SoundWave's 10% edge, because on a phone the direct tone is about 74 dB above the noise and a person's echo never reaches the edge. Frames carry the count of passing checks (`motion`) and noise checks (`noise`, a new column). A dashboard Rescan also re-measures the phone's sonar baseline.
 - 2026-11-28: On the iPhone a hand wave read 0 throughout. The detector now uses a median/MAD still baseline (robust to movement while it's measured) and accepts motion in any direction for 6 checks, like the sonar branch's stereo mode, instead of requiring a held signed shift. The sensor page shows echo and noise z for tuning.
 
+- 2026-11-28: Night Watch is now the whole site, so the allowed-files limit above no longer applies. The starter demo (`/features`, `/tech-stack`, logos, favicon and icons in `public/`) is gone. `/` is a Night Watch landing page, the navbar links to Dashboard and Sensor, the logo and `app/icon.svg` are a moon, and site metadata uses the title template `%s · Night Watch`. `/admin` and `/login` stay as they are until auth is decided.
+
 ## Open questions
 
 - On-device validation: Chrome on a MacBook (sonar) and Safari/iOS (passive fallback) haven't been tested on real hardware yet.

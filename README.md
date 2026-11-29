@@ -1,6 +1,10 @@
-# hackattack
+# Night Watch
 
-A hackathon-ready Next.js starter with shadcn/ui, Supabase auth, and Tailwind CSS v4. Clone it, run two commands, and start building your idea.
+Turn old laptops and phones into camera-free night sensors. Each sensor scans its room's background noise, then watches for movement with a near-ultrasonic sonar tone (18–20.5 kHz) and asks "Was this you?" on the dashboard. No audio is recorded, and everything stays on your local network.
+
+- **Dashboard:** `/night-watch` (live traces, alerts, anomaly log, sensor health)
+- **Sensor:** `/night-watch/sensor` (open it on the device you want to use as a sensor)
+- **Running a demo, phone certificates, tuning:** [docs/planning/night-watch/runbook.md](docs/planning/night-watch/runbook.md)
 
 **Stack:** Next.js 16 · React 19 · TypeScript 7 · shadcn/ui (base-lyra, on Base UI) · Supabase · Tailwind v4 · pnpm
 
@@ -81,14 +85,16 @@ Tips:
 hackattack/
 ├── app/                      # Pages and layouts (Next.js App Router)
 │   ├── layout.tsx            #   Root layout: providers, Navbar, metadata
-│   ├── page.tsx              #   Home page (/)
+│   ├── page.tsx              #   Landing page (/)
+│   ├── icon.svg              #   Favicon
+│   ├── night-watch/          #   /night-watch dashboard and /night-watch/sensor
+│   ├── api/night-watch/      #   Sensor ingest, live stream, events, export
 │   ├── globals.css           #   Tailwind v4 theme (colors, dark mode, animations)
 │   ├── login/                #   /login
-│   ├── admin/                #   /admin (protected when auth is on)
-│   ├── features/             #   Demo page, delete when you start
-│   └── tech-stack/           #   Demo page, delete when you start
+│   └── admin/                #   /admin (protected when auth is on)
 ├── components/               # Reusable app components
 │   ├── ui/                   #   shadcn/ui components (don't edit by hand)
+│   ├── night-watch/          #   Dashboard tabs, alerts, sensor UI
 │   ├── Navbar.tsx            #   Top nav and navLinks
 │   ├── Text.tsx              #   Typography: <Text variant='hd-lg'>
 │   ├── EmptyState.tsx        #   Empty-state wrapper
@@ -226,17 +232,6 @@ This project uses the **base-lyra** style, built on [Base UI](https://base-ui.co
 - **Auth doesn't work:** check that `.env.local` has all three values, `AUTH_ENABLED` is `true`, and you restarted `pnpm dev`.
 - **Typecheck fails after pulling:** someone added a migration. Run `pnpm exec supabase migration up`, then `pnpm db:types`.
 - **`supabase migration up` reports out-of-order migrations:** ask the team before running `pnpm db:reset`, since it wipes your local data.
-
-## Make it yours
-
-Before demo day:
-
-- [ ] Replace `app/page.tsx` with your landing page
-- [ ] Delete `app/features/` and `app/tech-stack/`, and remove them from `navLinks` in `components/Navbar.tsx`
-- [ ] Swap the name and logos in `components/Logo.tsx`, and remove unused files in `public/`
-- [ ] Replace `app/favicon.ico`
-- [ ] Update `title` and `description` in `app/layout.tsx`
-- [ ] Update or delete `app/admin/page.tsx` (and `/admin` in `proxy.ts`)
 
 ## Deploy
 

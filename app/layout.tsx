@@ -27,8 +27,12 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Next.js Starter - Shadcn + Supabase',
-  description: 'A modern Next.js boilerplate with Shadcn UI and Supabase',
+  title: {
+    default: 'Night Watch',
+    template: '%s · Night Watch',
+  },
+  description:
+    'Turn old laptops and phones into camera-free night sensors that learn each room and flag what is out of place.',
 };
 
 export default function RootLayout({

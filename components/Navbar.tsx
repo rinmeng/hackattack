@@ -32,9 +32,8 @@ function LoginButton({ onClose }: { onClose?: () => void }) {
 
 const navLinks = [
   { href: '/', label: 'Home' },
-  { href: '/features', label: 'Features' },
-  { href: '/tech-stack', label: 'Tech Stack' },
-  { href: '/night-watch', label: 'Night Watch' },
+  { href: '/night-watch', label: 'Dashboard' },
+  { href: '/night-watch/sensor', label: 'Sensor' },
   { href: '/admin', label: 'Admin' },
 ];
 
