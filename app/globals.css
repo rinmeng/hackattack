@@ -47,13 +47,24 @@
   }
 }
 
-/* Pages built from <Slide>s snap one slide at a time. On small screens, where a slide
-   can be taller than the screen, snapping only helps and never traps the scroll. */
+/* Screens with room for a whole slide: laptops at least 720px tall, or tablets at least
+   900px tall (narrower columns wrap more, so they need the extra height). There,
+   each <Slide> is exactly one screen and scrolling stops on every slide. */
+@custom-variant slide-lock {
+  @media (min-width: 1024px) and (min-height: 720px),
+    (min-width: 768px) and (min-height: 900px) {
+    @slot;
+  }
+}
+
+/* Smaller screens (phones, short windows) let slides grow with their content, so
+   snapping only nudges toward a slide and never traps the scroll. */
 html:has(.slide-deck) {
   scroll-snap-type: y proximity;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1024px) and (min-height: 720px),
+  (min-width: 768px) and (min-height: 900px) {
   html:has(.slide-deck) {
     scroll-snap-type: y mandatory;
   }

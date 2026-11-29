@@ -2,7 +2,6 @@ import Link from 'next/link';
 
 import {
   ArrowRight,
-  AudioLines,
   BellRing,
   CameraOff,
   ChevronDown,
@@ -21,7 +20,7 @@ import { Reveal } from '@/components/Reveal';
 import { Slide, SlideDeck } from '@/components/Slide';
 import { SlideDots } from '@/components/SlideDots';
 import { Text } from '@/components/Text';
-import { Badge, Button } from '@/components/ui';
+import { Button } from '@/components/ui';
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '@/config/site';
 
 // Structured data so search engines can describe the app in results.
@@ -141,9 +140,6 @@ export default function Home() {
             className='flex flex-col items-center gap-6 text-center lg:items-start
               lg:text-left'
           >
-            <Badge variant='outline' className='fade-in-from-bottom gap-1.5'>
-              <AudioLines /> Camera-free home sensing
-            </Badge>
             <Text
               variant='hd-xxl'
               as='h1'
@@ -210,20 +206,13 @@ export default function Home() {
 
       {/* 2. How it works */}
       <Slide id='how' label='How it works' muted>
-        <div className='flex flex-col gap-14'>
+        <div className='flex flex-col gap-10'>
           <Reveal className='flex max-w-3xl flex-col gap-4'>
-            <Text
-              variant='muted'
-              size='sm'
-              className='font-mono tracking-widest uppercase'
-            >
-              How it works
-            </Text>
             <Text variant='hd-xl' as='h2' className='tracking-tight'>
               From a drawer gadget to a home sensor in three steps
             </Text>
           </Reveal>
-          <ol className='relative grid gap-12 lg:grid-cols-3 lg:gap-10'>
+          <ol className='relative grid gap-10 lg:grid-cols-3'>
             {/* Connecting line behind the step numbers */}
             <div
               aria-hidden
@@ -272,15 +261,8 @@ export default function Home() {
 
       {/* 5. Privacy */}
       <Slide id='privacy' label='Privacy'>
-        <div className='grid gap-14 lg:grid-cols-[1fr_1.5fr] lg:items-start'>
+        <div className='grid gap-10 lg:grid-cols-[1fr_1.5fr] lg:items-center'>
           <Reveal from='left' className='flex flex-col gap-4'>
-            <Text
-              variant='muted'
-              size='sm'
-              className='font-mono tracking-widest uppercase'
-            >
-              Privacy
-            </Text>
             <Text variant='hd-xl' as='h2' className='tracking-tight'>
               It can&apos;t spy on you.
             </Text>
@@ -292,7 +274,7 @@ export default function Home() {
           <ul className='flex flex-col divide-y'>
             {privacy.map((item, idx) => (
               <li key={item.title}>
-                <Reveal index={idx + 1} from='right' className='flex gap-5 py-6'>
+                <Reveal index={idx + 1} from='right' className='flex gap-5 py-5'>
                   <item.icon className='mt-1 size-8 shrink-0' />
                   <div className='flex flex-col gap-1.5'>
                     <Text variant='hd-sm' as='h3'>
@@ -311,7 +293,7 @@ export default function Home() {
 
       {/* 6. Get started */}
       <Slide id='start' label='Get started' muted>
-        <div className='flex flex-col items-center gap-10 text-center'>
+        <div className='flex flex-col items-center gap-8 text-center'>
           <Reveal className='flex flex-col items-center gap-5'>
             <div
               className='flex size-16 items-center justify-center rounded-2xl border
