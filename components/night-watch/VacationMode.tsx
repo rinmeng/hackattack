@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { format } from 'date-fns';
 import { PhoneCall, Plane } from 'lucide-react';
 
+import { SITE_NAME } from '@/config/site';
 import { Text } from '@/components/Text';
 import { Button, Switch } from '@/components/ui';
 import { useNightWatchStream } from '@/hooks/use-night-watch-stream';
@@ -47,7 +48,7 @@ export function VacationMode() {
         </Text>
         <Text variant='muted' size='xs'>
           {on && vacation?.since
-            ? `On since ${format(vacation.since, 'MMM d, h:mm a')}. Any motion calls your phone; when you pick up, Night Watch asks if you are safe.`
+            ? `On since ${format(vacation.since, 'MMM d, h:mm a')}. Any motion calls your phone; when you pick up, ${SITE_NAME} asks if you are safe.`
             : 'Expect nobody home: any motion calls your phone instead of asking. On pickup, Alfred/Llama runs the safety check-in when HF_TOKEN is set.'}
           {vacation &&
             !vacation.callsConfigured &&

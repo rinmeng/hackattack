@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { SITE_NAME } from '@/config/site';
 import { nextAgentTurn } from '@/lib/night-watch/alfred-voice';
 import { VOICE_MAX_TURNS } from '@/lib/night-watch/constants';
 import {
@@ -37,7 +38,7 @@ export async function POST(request: Request) {
   if (!session) {
     return twimlResponse(
       sayHangup(
-        'Sorry, this Night Watch check-in expired. Check your dashboard. Goodbye.'
+        `Sorry, this ${SITE_NAME} check-in expired. Check your dashboard. Goodbye.`
       )
     );
   }

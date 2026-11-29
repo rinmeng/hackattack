@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { SITE_NAME } from '@/config/site';
 /**
  * Alfred-style Hugging Face Llama turns for vacation-mode phone check-ins.
  * Same router path Alfred uses: router.huggingface.co + Llama-3.1-8B-Instruct.
@@ -22,7 +23,7 @@ export function isAlfredVoiceConfigured(): boolean {
 }
 
 export function openingPrompt(room: string): string {
-  return `Hi, this is Night Watch. There's a trip in the ${room}. Are you safe?`;
+  return `Hi, this is ${SITE_NAME}. There's a trip in the ${room}. Are you safe?`;
 }
 
 function optionsPrompt(room: string): string {
@@ -46,7 +47,7 @@ function localReply(
   if (/\b(help|emergency|911|police)\b/.test(text)) {
     session.phase = 'done';
     return {
-      say: 'Okay. Use your phone to dial emergency services now. Night Watch logged this alert. Goodbye.',
+      say: `Okay. Use your phone to dial emergency services now. ${SITE_NAME} logged this alert. Goodbye.`,
       done: true,
     };
   }
@@ -81,7 +82,7 @@ function localReply(
   if (/\b(three|3|four|4)\b/.test(text)) {
     session.phase = 'done';
     return {
-      say: 'Okay. Use your phone for emergency help if you need it. Night Watch logged this. Goodbye.',
+      say: `Okay. Use your phone for emergency help if you need it. ${SITE_NAME} logged this. Goodbye.`,
       done: true,
     };
   }
@@ -96,7 +97,7 @@ async function llamaSay(session: VoiceSession, userText: string): Promise<string
   const token = process.env.HF_TOKEN?.trim();
   if (!token) return null;
 
-  const system = `You are Night Watch on a phone call during vacation mode. Speak like Alfred's voice agent: short, human, contractions, 1-3 sentences.
+  const system = `You are ${SITE_NAME} on a phone call during vacation mode. Speak like Alfred's voice agent: short, human, contractions, 1-3 sentences.
 
 CONTEXT:
 - Room: ${session.room}

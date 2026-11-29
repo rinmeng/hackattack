@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { SITE_NAME } from '@/config/site';
 import type { NwEventRow, NwVacationStatus } from '@/lib/types';
 
 import {
@@ -97,7 +98,7 @@ export async function testCall(): Promise<NwVacationStatus['lastCall']> {
   }
   s.lastTestAt = Date.now();
   return call(
-    'This is a test call from Night Watch. Vacation mode calls will sound like this.',
+    `This is a test call from ${SITE_NAME}. Vacation mode calls will sound like this.`,
     {
       room: 'test room',
       reason: 'a test alert',
@@ -127,7 +128,7 @@ export async function escalate(event: NwEventRow, room: string): Promise<void> {
   s.called.add(event.id);
   const reason = event.reason?.trim() || 'motion above the background';
   const result = await call(
-    `Night Watch alert. Vacation mode is on and a sensor in the ${room} detected motion. Nobody is expected home. Check your dashboard now.`,
+    `${SITE_NAME} alert. Vacation mode is on and a sensor in the ${room} detected motion. Nobody is expected home. Check your dashboard now.`,
     { room, reason }
   );
   if (result?.ok) s.lastAlertAt = result.at;
