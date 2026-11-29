@@ -14,6 +14,7 @@ import {
   Wifi,
 } from 'lucide-react';
 
+import { TopographyBackground } from '@/components/animate-ui/backgrounds/topography';
 import { HeroSonar } from '@/components/night-watch/HeroSonar';
 import { DopplerShift, SonarSteps } from '@/components/night-watch/SonarPhysics';
 import { UseCases } from '@/components/night-watch/UseCases';
@@ -131,6 +132,16 @@ export default function Home() {
 
       {/* 1. Intro */}
       <Slide id='intro' label='Intro'>
+        {/* Slowly drifting contour lines behind the hero, fading out at the edges. */}
+        <TopographyBackground
+          aria-hidden
+          interactive={false}
+          speed={0.6}
+          levels={18}
+          className='pointer-events-none absolute! inset-0 -z-10 text-muted-foreground
+            opacity-40 mask-[radial-gradient(ellipse_at_center,black_35%,transparent_80%)]
+            dark:opacity-30'
+        />
         <div
           aria-hidden
           className='pointer-events-none absolute inset-x-0 top-0 -z-10 h-[36rem]
