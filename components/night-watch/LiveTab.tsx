@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-import { Activity, Radio, RotateCcw, Waves, WifiOff } from 'lucide-react';
+import { Activity, Loader2, Mic, Radio, RotateCcw, Waves, WifiOff } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 
 import { EmptyState } from '@/components/EmptyState';
@@ -26,7 +26,7 @@ import {
 } from '@/components/ui';
 import { useNightWatchStream } from '@/hooks/use-night-watch-stream';
 import { useToast } from '@/hooks/use-toast';
-import { requestRescan } from '@/lib/night-watch/client-api';
+import { requestRescan, sendSensorCommand } from '@/lib/night-watch/client-api';
 import { CALIBRATION_MS, LIVE_CHART_MS, Z_THRESHOLD } from '@/lib/night-watch/constants';
 import { deviceTitle, fmtAgo, seriesColor } from '@/lib/night-watch/format';
 import type { NwActivityPoint, NwDeviceLive } from '@/lib/types';
@@ -63,6 +63,21 @@ export function LiveTab({ activity }: LiveTabProps) {
       toast.error(
         error instanceof Error ? error.message : 'Could not start the recalibration.'
       );
+    } finally {
+      setRescanning(null);
+    }
+  };
+
+  /** Offline sensors can't recalibrate; an armed one can be started from here instead. */
+  const startSensor = async (d: NwDeviceLive) => {
+    setRescanning(d.device.id);
+    try {
+      await sendSensorCommand(d.device.id, 'start');
+      toast.success(
+        `Starting ${deviceTitle(d.device)}: it counts down, then scans the room for 30 s.`
+      );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not start the sensor.');
     } finally {
       setRescanning(null);
     }
@@ -120,6 +135,9 @@ export function LiveTab({ activity }: LiveTabProps) {
     ])
   );
 
+  // Only running sensors that aren't already scanning can be recalibrated.
+  const recalibratable = devices.filter((d) => d.online && !scanning(d));
+
   return (
     <div className='flex flex-col gap-6'>
       <div className='flex flex-wrap items-center justify-between gap-3'>
@@ -131,7 +149,7 @@ export function LiveTab({ activity }: LiveTabProps) {
         <Button
           size='sm'
           variant='outline'
-          disabled={rescanning !== null}
+          disabled={rescanning !== null || recalibratable.length === 0}
           onClick={() => void startRescan()}
         >
           <RotateCcw /> Recalibrate all
@@ -158,14 +176,34 @@ export function LiveTab({ activity }: LiveTabProps) {
                     {deviceTitle(d.device)}
                   </span>
                   <span className='flex items-center gap-2'>
-                    <Button
-                      size='xs'
-                      variant='outline'
-                      disabled={rescanning !== null}
-                      onClick={() => void startRescan(d.device.id)}
-                    >
-                      <RotateCcw /> Recalibrate
-                    </Button>
+                    {!d.online ? (
+                      <Button
+                        size='xs'
+                        variant='outline'
+                        disabled={rescanning !== null || !d.armed}
+                        title={
+                          d.armed
+                            ? undefined
+                            : 'Open its sensor page and tap Arm so it can be started from here.'
+                        }
+                        onClick={() => void startSensor(d)}
+                      >
+                        <Mic /> Start
+                      </Button>
+                    ) : scanning(d) ? (
+                      <Button size='xs' variant='outline' disabled>
+                        <Loader2 className='animate-spin' /> Recalibrating…
+                      </Button>
+                    ) : (
+                      <Button
+                        size='xs'
+                        variant='outline'
+                        disabled={rescanning !== null}
+                        onClick={() => void startRescan(d.device.id)}
+                      >
+                        <RotateCcw /> Recalibrate
+                      </Button>
+                    )}
                     {!connected ? (
                       // This dashboard lost the server, so the device's state is unknown.
                       <Badge variant='outline'>No signal</Badge>
