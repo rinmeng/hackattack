@@ -1,6 +1,7 @@
 // Generates the voiceover (one file per scene) with ElevenLabs.
 //
 //   pnpm audio            # voiceover
+//   pnpm audio mom        # voiceover for the "Mom radar" cut
 //   pnpm audio music      # music from ElevenLabs instead of `pnpm music` (needs a paid plan)
 //
 // After changing a line, check its length (scenes in src/PitchVideo.tsx are sized to fit).
@@ -30,6 +31,15 @@ export const SCRIPT = [
   { scene: "outro", text: "Ultrasense. Give the phone in your drawer a new job." },
 ];
 
+// The short vertical "Mom radar" cut (src/mom-radar/), made with `pnpm audio mom`.
+export const MOM_SCRIPT = [
+  { scene: "mom-match", text: "You're one kill away from winning the match... and Mom is coming up the stairs." },
+  { scene: "mom-sensor", text: "But your old phone is in the hallway, running Ultrasense. It's a sonar." },
+  { scene: "mom-alert", text: "The second someone heads for your door, your screen lights up." },
+  { scene: "mom-save", text: "Alt-tab. Homework open. Crisis averted." },
+  { scene: "mom-outro", text: "Ultrasense. Never get caught off guard again." },
+];
+
 const MUSIC_PROMPT =
   "Calm, modern ambient tech background music for a product pitch video. Soft warm synth pads, " +
   "a gentle pulsing sonar-like ping, light minimal electronic beat that builds slightly toward " +
@@ -43,14 +53,15 @@ const client = new ElevenLabsClient();
 await mkdir(OUT_DIR, { recursive: true });
 const which = process.argv[2] ?? "voice";
 
-if (which === "voice") {
-  for (const [i, line] of SCRIPT.entries()) {
+if (which === "voice" || which === "mom") {
+  const lines = which === "mom" ? MOM_SCRIPT : SCRIPT;
+  for (const [i, line] of lines.entries()) {
     const audio = await client.textToSpeech.convert(VOICE_ID, {
       text: line.text,
       modelId: VOICE_MODEL,
       // Request stitching keeps the tone consistent from one scene's line to the next.
-      previousText: SCRIPT[i - 1]?.text,
-      nextText: SCRIPT[i + 1]?.text,
+      previousText: lines[i - 1]?.text,
+      nextText: lines[i + 1]?.text,
       outputFormat: "mp3_44100_128",
     });
     await writeFile(new URL(`vo-${line.scene}.mp3`, OUT_DIR), await toBuffer(audio));

@@ -1,5 +1,6 @@
 import "./fonts";
 import { Composition, Folder } from "remotion";
+import { MomRadar } from "./mom-radar/MomRadar";
 import { PitchVideo } from "./PitchVideo";
 import { Alert } from "./scenes/Alert";
 import { Hook } from "./scenes/Hook";
@@ -20,6 +21,15 @@ export const RemotionRoot: React.FC = () => {
         fps={30}
         width={1920}
         height={1080}
+      />
+      {/* Vertical cut for sharing: Ultrasense as a hallway "Mom radar". 760 frames ≈ 25.3 s */}
+      <Composition
+        id="MomRadar"
+        component={MomRadar}
+        durationInFrames={760}
+        fps={30}
+        width={1080}
+        height={1920}
       />
       <Folder name="Scenes">
         <Composition
