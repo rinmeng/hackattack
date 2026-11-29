@@ -234,12 +234,15 @@ export function SensorClient() {
 
       <Card>
         <Accordion
-          value={deviceOpen ? ['device'] : []}
+          value={config && deviceOpen ? ['device'] : []}
           onValueChange={(value) => setDeviceOpen(value.includes('device'))}
         >
           <AccordionItem value='device'>
             <CardHeader className='flex flex-row items-center gap-3'>
-              <AccordionTrigger className='items-center py-0 hover:no-underline'>
+              <AccordionTrigger
+                className='flex-row-reverse items-center justify-end gap-3 py-0
+                  hover:no-underline **:data-[slot=accordion-trigger-icon]:ml-0!'
+              >
                 <span className='flex flex-col gap-1'>
                   <Text as='span' size='sm' className='font-medium'>
                     Device
