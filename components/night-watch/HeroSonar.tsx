@@ -59,7 +59,7 @@ export function HeroSonar() {
             <span className='relative inline-flex size-2.5 rounded-full bg-destructive' />
           </span>
           <Text variant='muted' size='xs'>
-            Bedroom · 3:12 AM
+            Living room · You’re away
           </Text>
         </div>
         <Text variant='label' size='sm' as='p'>
