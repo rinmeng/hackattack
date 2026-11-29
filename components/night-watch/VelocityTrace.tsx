@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 
 import { ScopeScreen } from '@/components/night-watch/ScopeScreen';
 import { TRACE_RANGE_MPS, TRACE_WINDOW_MS } from '@/lib/night-watch/constants';
-import { SCOPE, withAlpha } from '@/lib/night-watch/scope-theme';
+import { scopePalette, withAlpha, type ScopeColors } from '@/lib/night-watch/scope-theme';
 
 export interface TracePoint {
   /** Epoch ms. */
@@ -74,21 +74,23 @@ interface Palette {
   moving: string;
   alert: string;
   font: string;
-  scope: boolean;
+  /** Set for the 'scope' variant. */
+  scope: ScopeColors | null;
 }
 
 /** Theme colours, read when drawing (never during render). */
 function palette(el: HTMLElement, variant: 'plain' | 'scope'): Palette {
   if (variant === 'scope') {
+    const s = scopePalette(el);
     return {
-      fg: SCOPE.trace,
-      muted: SCOPE.text,
-      border: SCOPE.grid,
-      line: SCOPE.trace,
-      moving: SCOPE.trace,
-      alert: SCOPE.toward,
-      font: SCOPE.font,
-      scope: true,
+      fg: s.strong,
+      muted: s.text,
+      border: s.grid,
+      line: s.trace,
+      moving: s.trace,
+      alert: s.toward,
+      font: s.font,
+      scope: s,
     };
   }
   const css = getComputedStyle(el);
@@ -102,7 +104,7 @@ function palette(el: HTMLElement, variant: 'plain' | 'scope'): Palette {
     moving: v('--chart-2', '#3b82f6'),
     alert: v('--destructive', '#ef4444'),
     font: `11px ${css.fontFamily || 'ui-sans-serif, system-ui, sans-serif'}`,
-    scope: false,
+    scope: null,
   };
 }
 
@@ -178,8 +180,8 @@ function draw(
   ctx.textBaseline = 'middle';
   for (const v of ticks) {
     const isZero = kind === 'velocity' && Math.abs(v) < 1e-9;
-    ctx.strokeStyle = isZero ? (c.scope ? SCOPE.gridStrong : c.muted) : c.border;
-    ctx.globalAlpha = c.scope ? 1 : isZero ? 0.8 : 0.6;
+    ctx.strokeStyle = isZero ? c.muted : c.border;
+    ctx.globalAlpha = isZero ? 0.8 : 0.6;
     ctx.beginPath();
     ctx.moveTo(PAD.left, crisp(y(v)));
     ctx.lineTo(PAD.left + plotW, crisp(y(v)));
@@ -319,20 +321,11 @@ function draw(
     // Fade the fill from the curve's extremes to the baseline.
     const g = ctx.createLinearGradient(0, PAD.top, 0, PAD.top + plotH);
     const mid = (base - PAD.top) / plotH;
-    g.addColorStop(0, withAlpha(SCOPE.trace, 0.28));
-    g.addColorStop(Math.max(0, Math.min(1, mid)), withAlpha(SCOPE.trace, 0));
-    g.addColorStop(1, withAlpha(SCOPE.trace, kind === 'velocity' ? 0.28 : 0));
+    g.addColorStop(0, withAlpha(c.scope.trace, 0.2));
+    g.addColorStop(Math.max(0, Math.min(1, mid)), withAlpha(c.scope.trace, 0));
+    g.addColorStop(1, withAlpha(c.scope.trace, kind === 'velocity' ? 0.2 : 0));
     ctx.fillStyle = g;
     ctx.fill(fill);
-
-    // Sweep: a soft beam trailing the "now" edge.
-    const sweepW = Math.min(80, plotW / 4);
-    const edge = PAD.left + plotW;
-    const sg = ctx.createLinearGradient(edge - sweepW, 0, edge, 0);
-    sg.addColorStop(0, withAlpha(SCOPE.trace, 0));
-    sg.addColorStop(1, withAlpha(SCOPE.trace, 0.12));
-    ctx.fillStyle = sg;
-    ctx.fillRect(edge - sweepW, PAD.top, sweepW, plotH);
   } else {
     ctx.fillStyle = c.line;
     ctx.globalAlpha = 0.08;
@@ -341,60 +334,47 @@ function draw(
   }
 
   ctx.strokeStyle = c.line;
-  ctx.lineWidth = c.scope ? 1.75 : 2;
+  ctx.lineWidth = 2;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  if (c.scope) {
-    // Phosphor glow: a wide blurred pass under the sharp line.
-    ctx.shadowColor = SCOPE.trace;
-    ctx.shadowBlur = 10;
-  }
   ctx.stroke(path);
-  ctx.shadowBlur = 0;
 
-  // Latest value dot at the right edge (with a pulsing ring on the scope).
+  // Latest value dot at the right edge.
   const lastPt = pts[pts.length - 1];
   if (lastPt.x <= PAD.left + plotW + 1) {
-    if (c.scope) {
-      const phase = (performance.now() % 1400) / 1400;
-      ctx.strokeStyle = withAlpha(SCOPE.trace, 0.6 * (1 - phase));
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(lastPt.x, lastPt.y, 3 + phase * 10, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.shadowColor = SCOPE.trace;
-      ctx.shadowBlur = 8;
-    }
-    ctx.fillStyle = c.scope ? SCOPE.bright : c.line;
+    ctx.fillStyle = c.line;
     ctx.beginPath();
     ctx.arc(lastPt.x, lastPt.y, 3, 0, Math.PI * 2);
     ctx.fill();
-    ctx.shadowBlur = 0;
   }
   ctx.restore();
 
-  if (c.scope && lastPt.x <= PAD.left + plotW + 1) {
+  // Newest point already on screen (the very newest can sit just past the edge).
+  let shown = pts.length - 1;
+  while (shown > 0 && pts[shown].x > PAD.left + plotW) shown--;
+  if (c.scope && pts[shown].x >= PAD.left) {
     // Value pill over the newest point, like a callout on an elevation chart.
-    const v = visible[visible.length - 1].v;
+    const pt = pts[shown];
+    const v = values[shown];
     const label =
       kind === 'velocity'
         ? `${v > 0 ? '+' : ''}${v.toFixed(2)} m/s`
         : `${Math.round(v)} dB`;
-    ctx.font = `600 ${SCOPE.font}`;
+    ctx.font = `600 ${c.font}`;
     const tw = ctx.measureText(label).width;
     const pw = tw + 12;
     const ph = 16;
-    const px = Math.min(lastPt.x - pw / 2, PAD.left + plotW - pw);
-    const above = lastPt.y - ph - 10 >= PAD.top;
-    const py = above ? lastPt.y - ph - 10 : lastPt.y + 10;
-    ctx.fillStyle = SCOPE.bg;
-    ctx.strokeStyle = withAlpha(SCOPE.trace, 0.6);
+    const px = Math.min(pt.x - pw / 2, PAD.left + plotW - pw);
+    const above = pt.y - ph - 10 >= PAD.top;
+    const py = above ? pt.y - ph - 10 : pt.y + 10;
+    ctx.fillStyle = c.scope.bg;
+    ctx.strokeStyle = c.border;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.roundRect(px, py, pw, ph, ph / 2);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = SCOPE.bright;
+    ctx.fillStyle = c.fg;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, px + pw / 2, py + ph / 2 + 0.5);
