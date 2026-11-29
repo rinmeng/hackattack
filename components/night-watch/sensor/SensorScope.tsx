@@ -3,13 +3,7 @@
 import { useEffect, useRef } from 'react';
 
 import { Text } from '@/components/Text';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui';
 import { VelocityTrace } from '@/components/night-watch/VelocityTrace';
 import {
   GUARD_NOISE_Z,
@@ -169,12 +163,6 @@ export function SensorScope({
     <Card>
       <CardHeader>
         <CardTitle>Live view</CardTitle>
-        <CardDescription>
-          Drawn on this device; the dashboard gets the same trace from the numbers sent.{' '}
-          {sonar
-            ? 'Bars are the echo of the inaudible tone. Movement spreads energy to the sides: right (red) is moving toward the device, left (blue) is moving away. Grey is the still width from calibration; the dashed line is the 10% edge.'
-            : 'Sonar isn\u2019t running on this device, so the trace shows sound level instead of velocity. Only sonar motion alerts, so this device won\u2019t.'}
-        </CardDescription>
       </CardHeader>
       <CardContent className='flex flex-col gap-3'>
         {sonar && (
