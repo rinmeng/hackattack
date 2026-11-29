@@ -263,19 +263,22 @@ export function AlertCenter() {
       ) : (
         <Bell className='size-4' />
       )}
-      <Text variant='label' size='sm'>
-        {open.length === 0
-          ? 'Nothing waiting for an answer'
-          : `${open.length} waiting for an answer`}
-      </Text>
-      <Text variant='muted' size='xs'>
-        Notifications:{' '}
-        {permission === null
-          ? 'not asked yet'
-          : permission === 'unsupported'
-            ? 'not supported here'
-            : permission}
-      </Text>
+      <div className='flex flex-col'>
+        <Text variant='label' size='sm'>
+          {open.length === 0
+            ? 'Nothing waiting for an answer'
+            : `${open.length} waiting for an answer`}
+        </Text>
+        <Text variant='muted' size='xs'>
+          Notifications{' '}
+          {permission === null
+            ? 'not asked yet'
+            : permission === 'unsupported'
+              ? 'not supported here'
+              : permission}
+          .
+        </Text>
+      </div>
       <div className='ml-auto flex items-center gap-2'>
         <Text variant='muted' size='xs'>
           Sound

@@ -61,8 +61,10 @@ export default async function NightWatchPage() {
         serverTime={data.generatedAt}
         initialVacation={data.vacation}
       >
-        <AlertCenter />
-        <VacationMode />
+        <div className='grid gap-4 lg:grid-cols-2'>
+          <AlertCenter />
+          <VacationMode />
+        </div>
         <Tabs defaultValue='live'>
           <TabsList className='flex h-auto w-full flex-wrap justify-start'>
             {TABS.map(([value, label]) => (
