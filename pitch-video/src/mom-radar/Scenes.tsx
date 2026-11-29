@@ -1,6 +1,7 @@
 // Scenes for the vertical "Mom radar" cut. Times are seconds into each scene; the voice
 // starts at 0.3 s (see MomRadar.tsx), so key moments line up with its words.
 import { Easing, Interactive, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { Caption, PhoneMock } from "../components/Call";
 import { Backdrop, Glitch, Shockwave } from "../components/Fx";
 import { Logo } from "../components/Logo";
 import { PopText } from "../components/PopText";
@@ -274,3 +275,72 @@ const OutroInner = () => {
   );
 };
 export const Outro = Interactive.create({ Component: OutroInner, layout: "absolute-fill", schema: { ...Interactive.backgroundSchema } });
+
+// "Not even home? Turn on vacation mode, and Alfred gives you a call." Then the call itself
+// (public/audio/mom-call-*.mp3, timed in MomRadar.tsx): ring 3.4 s, answer 5.2 s, Alfred 5.4 s,
+// you 12.5 s, Alfred 15.1 s, hang-up 19.6 s.
+const VacationCallInner = () => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  return (
+    <>
+      <Backdrop glow="rgba(74,222,128,0.1)" />
+      <div style={{ position: "absolute", top: 110, left: 80, right: 80, display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
+        <Interactive.Div name="Not home" style={{ fontFamily: "Inter", fontWeight: 600, fontSize: 60, color: "#a1a1aa" }}>
+          <PopText text="Not even home?" start={0.3} stagger={0.08} />
+        </Interactive.Div>
+        <Interactive.Div name="Alfred calls you" style={{ fontFamily: "Merriweather", fontWeight: 900, fontSize: 96, color: "#4ade80" }}>
+          <PopText text="Alfred calls you." start={3.2} stagger={0.08} />
+        </Interactive.Div>
+      </div>
+      <Interactive.Div
+        name="Phone"
+        style={{
+          position: "absolute",
+          top: 400,
+          left: 340,
+          translate: interpolate(frame, [3 * fps, 3.4 * fps], ["0px 1400px", "0px 0px"], { ...clamp, easing: Easing.bezier(0.34, 1.56, 0.64, 1) }),
+        }}
+      >
+        <PhoneMock width={400} ringAt={3.4} answerAt={5.2} endAt={19.6} />
+      </Interactive.Div>
+      <div style={{ position: "absolute", top: 1280, left: 80 }}>
+        <Caption
+          width={920}
+          fontSize={46}
+          lines={[
+            {
+              who: "Alfred",
+              text: "Hey, it's Alfred with Ultrasense. We noticed movement in your bedroom while vacation mode's on. Quick check, was that you?",
+              start: 5.4,
+              end: 12.3,
+            },
+            { who: "You", text: "Nope. That's definitely my mom.", start: 12.5, end: 14.9 },
+            { who: "Alfred", text: "Alright, I'll leave that alert open and keep watching. Talk soon.", start: 15.1, end: 18.9 },
+          ]}
+        />
+      </div>
+      <Interactive.Div
+        name="Still watching"
+        style={{
+          position: "absolute",
+          top: 1700,
+          left: 0,
+          right: 0,
+          textAlign: "center",
+          fontFamily: "Geist Mono",
+          fontSize: 36,
+          color: "#4ade80",
+          opacity: interpolate(frame, [19.7 * fps, 20 * fps], [0, 1], clamp),
+        }}
+      >
+        ✓ Bedroom alert logged · still watching
+      </Interactive.Div>
+    </>
+  );
+};
+export const VacationCall = Interactive.create({
+  Component: VacationCallInner,
+  layout: "absolute-fill",
+  schema: { ...Interactive.backgroundSchema },
+});

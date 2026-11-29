@@ -2,6 +2,7 @@
 //
 //   pnpm audio            # voiceover
 //   pnpm audio mom        # voiceover for the "Mom radar" cut
+//   pnpm audio calls      # the Alfred vacation-call lines for both videos
 //   pnpm audio music      # music from ElevenLabs instead of `pnpm music` (needs a paid plan)
 //
 // After changing a line, check its length (scenes in src/PitchVideo.tsx are sized to fit).
@@ -40,6 +41,33 @@ export const MOM_SCRIPT = [
   { scene: "mom-outro", text: "Ultrasense. Never get caught off guard again." },
 ];
 
+// Vacation-mode phone call with Alfred (the voice agent on the Agent/vacation-alfred-voice
+// branch), made with `pnpm audio calls`. Alfred's lines follow the app's own call copy in
+// lib/night-watch/alfred-voice.ts and go through the "phone" filter so they sound like a call.
+const ALFRED = "cjVigY5qzO86Huf0OWal"; // Eric: smooth, trustworthy
+const CALL_LINES = [
+  // Main pitch
+  { file: "call-intro", voice: VOICE_ID, text: "And when you're away, Ultrasense doesn't just ping you. Alfred calls you." },
+  {
+    file: "call-alfred-1",
+    voice: ALFRED,
+    phone: true,
+    text: "Hey, it's Alfred with Ultrasense. Sorry to bother you. We noticed movement in the living room while vacation mode's on. Quick check, are you safe right now?",
+  },
+  { file: "call-you-1", voice: "cgSgspJ2msm6clMCkdW9", text: "Yeah, I'm fine. That was probably the cat." }, // Jessica
+  { file: "call-alfred-2", voice: ALFRED, phone: true, text: "Gotcha. I'll treat that as a false alarm. Sensors stay on. Talk soon." },
+  // Mom radar
+  { file: "mom-call-intro", voice: VOICE_ID, text: "Not even home? Turn on vacation mode, and Alfred gives you a call." },
+  {
+    file: "mom-call-alfred-1",
+    voice: ALFRED,
+    phone: true,
+    text: "Hey, it's Alfred with Ultrasense. We noticed movement in your bedroom while vacation mode's on. Quick check, was that you?",
+  },
+  { file: "mom-call-you-1", voice: "TX3LPaxmHKxFdv7VOQHJ", text: "Nope. That's definitely my mom." }, // Liam
+  { file: "mom-call-alfred-2", voice: ALFRED, phone: true, text: "Alright, I'll leave that alert open and keep watching. Talk soon." },
+];
+
 const MUSIC_PROMPT =
   "Calm, modern ambient tech background music for a product pitch video. Soft warm synth pads, " +
   "a gentle pulsing sonar-like ping, light minimal electronic beat that builds slightly toward " +
@@ -66,6 +94,19 @@ if (which === "voice" || which === "mom") {
     });
     await writeFile(new URL(`vo-${line.scene}.mp3`, OUT_DIR), await toBuffer(audio));
     console.log(`voice: vo-${line.scene}.mp3`);
+  }
+}
+
+if (which === "calls") {
+  for (const line of CALL_LINES) {
+    const audio = await client.textToSpeech.convert(line.voice, {
+      text: line.text,
+      modelId: VOICE_MODEL,
+      outputFormat: "mp3_44100_128",
+      audioEffects: line.phone ? { filterPresetId: "phone" } : undefined,
+    });
+    await writeFile(new URL(`${line.file}.mp3`, OUT_DIR), await toBuffer(audio));
+    console.log(`voice: ${line.file}.mp3`);
   }
 }
 
