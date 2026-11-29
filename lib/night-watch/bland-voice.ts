@@ -5,7 +5,7 @@ import { SITE_NAME } from '@/config/site';
 /**
  * Alfred Financial Intelligence's cloud natural-voice path (Bland AI).
  * Same outbound API; task text is a home-motion alert instead of a vendor negotiation.
- * shortcut: needs BLAND_AI_API_KEY; for self-hosted CSM/Pipecat set VOICE_WS_URL instead.
+ * shortcut: used when VOICE_WS_URL is unset; for CSM speech-to-speech run voice-server/ and set VOICE_WS_URL.
  */
 
 export function isBlandVoiceConfigured(): boolean {

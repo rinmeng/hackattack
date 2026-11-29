@@ -87,14 +87,18 @@ export type PlaceCallContext = {
 
 /**
  * Phones NIGHT_WATCH_ALERT_PHONE.
- * Order: Bland (Alfred cloud natural voice) → Media Stream WS (Alfred local hook)
+ * Order: Media Stream WS (Pipecat/CSM speech-to-speech) → Bland cloud voice
  * → HF Gather webhooks → static readout.
  */
 export async function placeCall(
   message: string,
   context?: PlaceCallContext
 ): Promise<string> {
-  if (context?.room && isBlandVoiceConfigured()) {
+  const streamBase = voiceStreamUrl();
+  const useStream = Boolean(streamBase) && Boolean(context?.room);
+
+  // Prefer self-hosted CSM S2S when VOICE_WS_URL is set (Alfred local path).
+  if (!useStream && context?.room && isBlandVoiceConfigured()) {
     return placeBlandAlertCall(context.room, context.reason);
   }
 
@@ -107,8 +111,6 @@ export async function placeCall(
   const sid = process.env.TWILIO_ACCOUNT_SID!;
   const token = process.env.TWILIO_AUTH_TOKEN!;
   const base = voiceWebhookBase();
-  const streamBase = voiceStreamUrl();
-  const useStream = Boolean(streamBase) && Boolean(context?.room);
   const useAlfred =
     !useStream && Boolean(base) && isAlfredVoiceConfigured() && Boolean(context?.room);
 
