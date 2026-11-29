@@ -1,6 +1,6 @@
-# Night Watch
+# Ultrasense
 
-Turn old laptops and phones into camera-free night sensors. Each sensor scans its room's background noise, then watches for movement with a near-ultrasonic sonar tone (18–20.5 kHz) and asks "Was this you?" on the dashboard. No audio is recorded, and everything stays on your local network.
+Turn old laptops and phones into camera-free home sensors, for nights and for when you're away. Each sensor scans its room's background noise, then watches for movement with a near-ultrasonic sonar tone (18–20.5 kHz) and asks "Was this you?" on the dashboard. No audio is recorded, and everything stays on your local network.
 
 - **Dashboard:** `/night-watch` (live traces, alerts, anomaly log, sensor health)
 - **Sensor:** `/night-watch/sensor` (open it on the device you want to use as a sensor)

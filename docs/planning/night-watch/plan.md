@@ -65,6 +65,8 @@ Each phase is one or more small commits on `feature/afterlife-night-watch`.
 
 - 2026-11-28: Night Watch is now the whole site, so the allowed-files limit above no longer applies. The starter demo (`/features`, `/tech-stack`, logos, favicon and icons in `public/`) is gone. `/` is a Night Watch landing page, the navbar links to Dashboard and Sensor, the logo and `app/icon.svg` are a moon, and site metadata uses the title template `%s · Night Watch`. `/admin` and `/login` stay as they are until auth is decided.
 
+- 2026-11-29: Public name is now **Ultrasense** (it isn't only for nights: it also covers trips away). Only user-facing text, the logo, icons and metadata changed. Routes (`/night-watch`), code folders, `nw_*` tables and `NIGHT_WATCH_INGEST_TOKEN` keep their names so existing sensors and databases keep working.
+
 ## Open questions
 
 - On-device validation: Chrome on a MacBook (sonar) and Safari/iOS (passive fallback) haven't been tested on real hardware yet.

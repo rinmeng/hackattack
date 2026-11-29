@@ -58,7 +58,7 @@ export function SlideDots({ slides }: SlideDotsProps) {
             </span>
             <span
               className={cn(
-                'block rounded-full transition-all',
+                'block transition-all',
                 current
                   ? 'h-6 w-2 bg-foreground'
                   : 'size-2 bg-muted-foreground/40 group-hover:bg-muted-foreground'

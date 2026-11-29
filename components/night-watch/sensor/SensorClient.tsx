@@ -211,7 +211,7 @@ export function SensorClient() {
   return (
     <div className='mx-auto flex max-w-5xl flex-col gap-6 px-4 pt-24 pb-12 sm:px-6'>
       <div className='flex flex-col gap-2'>
-        <Text variant='hd-lg'>Night Watch sensor</Text>
+        <Text variant='hd-lg'>Ultrasense sensor</Text>
         <Text variant='muted' size='sm'>
           Turns this device into a camera-free room sensor. Audio is analysed here and
           never recorded or sent: only the numbers shown below leave this device.
