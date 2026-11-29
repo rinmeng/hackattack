@@ -1,3 +1,5 @@
+import type { Metadata } from 'next';
+
 import {
   Button,
   Card,
@@ -7,6 +9,11 @@ import {
   CardTitle,
 } from '@/components/ui';
 import { Shield, Lock, SquareArrowOutUpRight } from 'lucide-react';
+
+export const metadata: Metadata = {
+  title: 'Admin',
+  robots: { index: false, follow: false },
+};
 
 export default function Admin() {
   return (
