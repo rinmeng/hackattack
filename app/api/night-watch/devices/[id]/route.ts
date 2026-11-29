@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { z } from 'zod';
 
+import { checkDashboardAuth } from '@/lib/night-watch/dashboard-auth';
 import { getStore } from '@/lib/night-watch/store';
 
 export const dynamic = 'force-dynamic';
@@ -18,13 +19,16 @@ const bodySchema = z.object({
 
 /**
  * Renames a device from the dashboard. The name is stored apart from the name and
- * room the sensor reports, so its next batch doesn't undo it. Like rescans and
- * answering events, this is a dashboard action on the local network with no sign-in.
+ * room the sensor reports, so its next batch doesn't undo it.
+ * Requires a signed-in Cursor viewer (or the local simulated viewer).
  */
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const denied = await checkDashboardAuth(request);
+  if (denied) return denied;
+
   const { id } = await params;
   let body: unknown;
   try {

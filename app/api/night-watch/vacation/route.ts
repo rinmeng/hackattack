@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { z } from 'zod';
 
+import { checkDashboardAuth } from '@/lib/night-watch/dashboard-auth';
 import { setVacation, testCall, vacationStatus } from '@/lib/night-watch/vacation';
 
 export const dynamic = 'force-dynamic';
@@ -17,10 +18,12 @@ export function GET() {
 
 /**
  * Turns vacation mode on or off (`{ on }`), or places a test call (`{ test: true }`).
- * Like rescans and answering events, this is a dashboard action on the local network
- * with no sign-in.
+ * Requires a signed-in Cursor viewer (or the local simulated viewer).
  */
 export async function POST(request: Request) {
+  const denied = await checkDashboardAuth(request);
+  if (denied) return denied;
+
   let body: unknown;
   try {
     body = await request.json();

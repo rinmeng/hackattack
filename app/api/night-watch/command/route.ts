@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { z } from 'zod';
 
+import { checkDashboardAuth } from '@/lib/night-watch/dashboard-auth';
 import { queueCommand } from '@/lib/night-watch/relay';
 
 export const dynamic = 'force-dynamic';
@@ -13,10 +14,13 @@ const bodySchema = z.object({
 
 /**
  * Starts or stops an armed sensor from the main brain. The sensor page picks the
- * command up on its next check-in (about a second). Like rescans and answering
- * events, this is a dashboard action on the local network with no sign-in.
+ * command up on its next check-in (about a second).
+ * Requires a signed-in Cursor viewer (or the local simulated viewer).
  */
 export async function POST(request: Request) {
+  const denied = await checkDashboardAuth(request);
+  if (denied) return denied;
+
   let body: unknown;
   try {
     body = await request.json();

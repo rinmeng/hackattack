@@ -146,3 +146,7 @@ export const ALERT_FRESH_MS = 10 * 60_000;
 export const AUTO_CONFIRM_S = 3;
 /** Vacation mode: after a call goes through, new events wait this long to call again. */
 export const VACATION_CALL_COOLDOWN_MS = 2 * 60_000;
+/** Vacation mode: minimum gap between manual test calls. */
+export const VACATION_TEST_CALL_COOLDOWN_MS = 60_000;
+/** Max Alfred/Llama turns on one vacation phone call. */
+export const VOICE_MAX_TURNS = 12;
