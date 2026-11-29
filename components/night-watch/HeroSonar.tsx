@@ -36,19 +36,15 @@ export function HeroSonar() {
 
       {/* The sensor */}
       <div className='absolute inset-0 m-auto flex size-20 items-center justify-center'>
-        <div
-          className='flex size-20 items-center justify-center rounded-2xl border bg-card
-            shadow-lg'
-        >
+        <div className='flex size-20 items-center justify-center border bg-card shadow-lg'>
           <Smartphone className='size-9 text-foreground' />
         </div>
       </div>
 
       {/* Sample alert */}
       <div
-        className='fade-in-from-right absolute right-0 bottom-0 w-52 rounded-xl border
-          bg-card/95 p-4 shadow-xl backdrop-blur delay-[800ms] sm:bottom-4 sm:w-60
-          lg:-right-6'
+        className='fade-in-from-right absolute right-0 bottom-0 w-52 border bg-card/95 p-4
+          shadow-xl backdrop-blur delay-[800ms] sm:bottom-4 sm:w-60 lg:-right-6'
       >
         <div className='mb-2 flex items-center gap-2'>
           <span className='relative flex size-2.5'>
@@ -69,18 +65,15 @@ export function HeroSonar() {
           Movement toward the sensor, about 0.8 m/s
         </Text>
         <div className='grid grid-cols-2 gap-2 text-center text-xs font-medium'>
-          <div className='rounded-md bg-primary py-1.5 text-primary-foreground'>
-            Yes, me
-          </div>
-          <div className='rounded-md border py-1.5'>Not me</div>
+          <div className='bg-primary py-1.5 text-primary-foreground'>Yes, me</div>
+          <div className='border py-1.5'>Not me</div>
         </div>
       </div>
 
       {/* Night badge */}
       <div
-        className='fade-in-from-left absolute top-6 left-0 flex items-center gap-2
-          rounded-full border bg-card/95 px-3 py-1.5 shadow-md backdrop-blur delay-[600ms]
-          lg:-left-4'
+        className='fade-in-from-left absolute top-6 left-0 flex items-center gap-2 border
+          bg-card/95 px-3 py-1.5 shadow-md backdrop-blur delay-[600ms] lg:-left-4'
       >
         <Radar className='size-3.5' />
         <Text size='xs' className='font-mono'>

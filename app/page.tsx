@@ -225,8 +225,8 @@ export default function Home() {
                 <Reveal index={idx + 1} className='flex flex-col gap-5'>
                   <div className='flex items-center gap-4'>
                     <div
-                      className='flex size-14 items-center justify-center rounded-2xl
-                        border bg-background shadow-sm'
+                      className='flex size-14 items-center justify-center border
+                        bg-background shadow-sm'
                     >
                       <step.icon className='size-7' />
                     </div>
@@ -303,8 +303,8 @@ export default function Home() {
         <div className='flex flex-col items-center gap-8 text-center'>
           <Reveal className='flex flex-col items-center gap-5'>
             <div
-              className='flex size-16 items-center justify-center rounded-2xl border
-                bg-background shadow-sm'
+              className='flex size-16 items-center justify-center border bg-background
+                shadow-sm'
             >
               <Radar className='size-8' />
             </div>
@@ -320,8 +320,8 @@ export default function Home() {
               <li key={step}>
                 <Reveal
                   index={idx + 1}
-                  className='flex h-full flex-col items-center gap-2 rounded-2xl border
-                    bg-background p-6 shadow-sm'
+                  className='flex h-full flex-col items-center gap-2 border bg-background
+                    p-6 shadow-sm'
                 >
                   <Text variant='hd-lg' as='span' className='font-mono font-semibold'>
                     {idx + 1}
