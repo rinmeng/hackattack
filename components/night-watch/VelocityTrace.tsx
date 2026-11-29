@@ -26,6 +26,11 @@ export interface TraceMarker {
 interface VelocityTraceProps {
   points: TracePoint[];
   markers: TraceMarker[];
+  /**
+   * Stop scrolling and hold the plot at `now` (the sensor is disconnected, so no
+   * newer points will come). Without it the plot slides on and snaps back forever.
+   */
+  paused?: boolean;
   /** Time of the newest point (epoch ms, on the sensor's clock). */
   now: number;
   kind: 'velocity' | 'level';
@@ -310,6 +315,11 @@ export function VelocityTrace(props: VelocityTraceProps) {
 
   useEffect(() => {
     latest.current = props;
+    if (props.paused) {
+      // Re-sync from scratch when points start arriving again.
+      clock.current = null;
+      return;
+    }
     const sample = props.now - performance.now();
     const c = clock.current;
     if (!c || Math.abs(sample - c.offset) > CLOCK_RESET_MS) {
@@ -327,7 +337,8 @@ export function VelocityTrace(props: VelocityTraceProps) {
     const tick = (time: number) => {
       const canvas = ref.current;
       const c = clock.current;
-      if (canvas && c) {
+      const paused = latest.current.paused ?? false;
+      if (canvas && (c || paused)) {
         // Re-read theme colours twice a second (cheap, and follows light/dark changes).
         if (!colors || time - colorsAt > 500) {
           colors = palette(canvas);
@@ -337,7 +348,9 @@ export function VelocityTrace(props: VelocityTraceProps) {
         draw(
           canvas,
           props,
-          time + c.offset - (props.delayMs ?? DEFAULT_DELAY_MS),
+          paused || !c
+            ? props.now
+            : time + c.offset - (props.delayMs ?? DEFAULT_DELAY_MS),
           colors
         );
       }

@@ -188,6 +188,7 @@ export function LiveTab({ activity }: LiveTabProps) {
                         <VelocityTrace
                           kind={trace.sonar ? 'velocity' : 'level'}
                           now={trace.now}
+                          paused={!d.online}
                           points={trace.points}
                           markers={trace.markers}
                         />
@@ -210,6 +211,7 @@ export function LiveTab({ activity }: LiveTabProps) {
                     // Stored seconds arrive once a second, so run 1.5 s behind them.
                     delayMs={1_500}
                     strip={{ label: 'above scan', tone: 'alert' }}
+                    paused={!d.online}
                     className='h-36 w-full'
                     now={d.recent.length ? d.recent[d.recent.length - 1].t : serverTime}
                     points={d.recent.map((p) => ({
