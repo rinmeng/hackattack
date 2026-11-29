@@ -8,6 +8,8 @@ Same interruptible CSM voice as Alfred’s vendor calls — often more natural t
 
 ## Requirements
 
+**You need an NVIDIA GPU.** No GPU? Use `voice-relay/` (ConversationRelay) or `BLAND_AI_API_KEY` instead — those are the supported no-GPU paths.
+
 - NVIDIA GPU (STT + vLLM + CSM)
 - Docker + NVIDIA Container Toolkit
 - Hugging Face token with access to gated Llama / CSM models
@@ -35,10 +37,11 @@ When `VOICE_WS_URL` is set, vacation alerts connect Media Streams here (preferre
 
 ## Call order in the Next.js app
 
-1. **VOICE_WS_URL / PIPECAT_WS_URL** — this Pipecat/CSM speech-to-speech path  
-2. **BLAND_AI_API_KEY** — cloud natural voice (no GPU)  
+1. **BLAND_AI_API_KEY** — cloud natural voice (no GPU)  
+2. **VOICE_RELAY_WS_URL** — ConversationRelay + `voice-relay/` (no GPU)  
 3. **HF_TOKEN + Gather** — turn-taking Polly  
-4. Static Polly readout
+4. **VOICE_WS_URL** — this Pipecat/CSM path (GPU)  
+5. Static Polly readout
 
 ## Self-check (no GPU)
 

@@ -5,7 +5,7 @@ import { SITE_NAME } from '@/config/site';
 /**
  * Alfred Financial Intelligence's cloud natural-voice path (Bland AI).
  * Same outbound API; task text is a home-motion alert instead of a vendor negotiation.
- * shortcut: used when VOICE_WS_URL is unset; for CSM speech-to-speech run voice-server/ and set VOICE_WS_URL.
+ * Primary no-GPU natural voice. Alternatives: voice-relay/ (ConversationRelay) or Gather+HF.
  */
 
 export function isBlandVoiceConfigured(): boolean {

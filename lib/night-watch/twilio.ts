@@ -2,7 +2,7 @@ import 'server-only';
 
 import { SITE_NAME } from '@/config/site';
 
-import { isAlfredVoiceConfigured } from './alfred-voice';
+import { isAlfredVoiceConfigured, openingPrompt } from './alfred-voice';
 import { isBlandVoiceConfigured, placeBlandAlertCall } from './bland-voice';
 
 /** True when every env var a Twilio REST call needs is set. */
@@ -34,7 +34,23 @@ export function missingTwilioEnv(): string[] {
   ].filter((name) => !process.env[name]);
 }
 
-/** External Alfred-style Pipecat/CSM WebSocket (wss://…), if someone runs that stack. */
+/** CPU ConversationRelay WebSocket (wss://…) — Twilio STT/TTS, our LLM only. */
+function voiceRelayUrl(): string | null {
+  const raw =
+    process.env.VOICE_RELAY_WS_URL?.trim() ||
+    process.env.CONVERSATION_RELAY_WS_URL?.trim() ||
+    '';
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'wss:') return null; // ConversationRelay requires wss
+    return url.toString().replace(/\/$/, '');
+  } catch {
+    return null;
+  }
+}
+
+/** Optional GPU Pipecat/CSM Media Stream WebSocket. */
 function voiceStreamUrl(): string | null {
   const raw =
     process.env.VOICE_WS_URL?.trim() || process.env.PIPECAT_WS_URL?.trim() || '';
@@ -87,18 +103,15 @@ export type PlaceCallContext = {
 
 /**
  * Phones NIGHT_WATCH_ALERT_PHONE.
- * Order: Media Stream WS (Pipecat/CSM speech-to-speech) → Bland cloud voice
- * → HF Gather webhooks → static readout.
+ * Order (no GPU required for 1–3):
+ * Bland → ConversationRelay (voice-relay/) → HF Gather → optional GPU Media Stream → static.
  */
 export async function placeCall(
   message: string,
   context?: PlaceCallContext
 ): Promise<string> {
-  const streamBase = voiceStreamUrl();
-  const useStream = Boolean(streamBase) && Boolean(context?.room);
-
-  // Prefer self-hosted CSM S2S when VOICE_WS_URL is set (Alfred local path).
-  if (!useStream && context?.room && isBlandVoiceConfigured()) {
+  // 1) Zero-infra cloud natural voice (Alfred cloud method).
+  if (context?.room && isBlandVoiceConfigured()) {
     return placeBlandAlertCall(context.room, context.reason);
   }
 
@@ -111,15 +124,40 @@ export async function placeCall(
   const sid = process.env.TWILIO_ACCOUNT_SID!;
   const token = process.env.TWILIO_AUTH_TOKEN!;
   const base = voiceWebhookBase();
+  const relayBase = voiceRelayUrl();
+  const streamBase = voiceStreamUrl();
+  const useRelay = Boolean(relayBase) && Boolean(context?.room);
   const useAlfred =
-    !useStream && Boolean(base) && isAlfredVoiceConfigured() && Boolean(context?.room);
+    !useRelay && Boolean(base) && isAlfredVoiceConfigured() && Boolean(context?.room);
+  // GPU Media Stream only if nothing better is configured.
+  const useGpuStream =
+    !useRelay && !useAlfred && Boolean(streamBase) && Boolean(context?.room);
 
   const body = new URLSearchParams({
     To: process.env.NIGHT_WATCH_ALERT_PHONE!,
     From: process.env.TWILIO_FROM_NUMBER!,
   });
 
-  if (useStream && streamBase && context) {
+  if (useRelay && relayBase && context) {
+    const welcome = escapeXml(openingPrompt(context.room, context.reason));
+    // ElevenLabs TTS (Twilio default) + Deepgram STT — human voice, no local GPU.
+    body.set(
+      'Twiml',
+      `<Response><Connect><ConversationRelay url="${escapeXml(relayBase)}" ` +
+        `welcomeGreeting="${welcome}" welcomeGreetingInterruptible="any" ` +
+        `interruptible="any" language="en-US" ` +
+        `ttsProvider="ElevenLabs" transcriptionProvider="Deepgram">` +
+        `<Parameter name="room" value="${escapeXml(context.room)}"/>` +
+        `<Parameter name="reason" value="${escapeXml(context.reason)}"/>` +
+        `</ConversationRelay></Connect></Response>`
+    );
+  } else if (useAlfred && base && context) {
+    const url = new URL('/api/night-watch/voice', base);
+    url.searchParams.set('room', context.room);
+    url.searchParams.set('reason', context.reason);
+    body.set('Url', url.toString());
+    body.set('Method', 'POST');
+  } else if (useGpuStream && streamBase && context) {
     const ws = new URL(streamBase);
     ws.searchParams.set('room', context.room);
     ws.searchParams.set('reason', context.reason);
@@ -130,12 +168,6 @@ export async function placeCall(
         `<Parameter name="reason" value="${escapeXml(context.reason)}"/>` +
         `</Stream></Connect></Response>`
     );
-  } else if (useAlfred && base && context) {
-    const url = new URL('/api/night-watch/voice', base);
-    url.searchParams.set('room', context.room);
-    url.searchParams.set('reason', context.reason);
-    body.set('Url', url.toString());
-    body.set('Method', 'POST');
   } else {
     const say = `<Say voice="Polly.Joanna-Neural">${escapeXml(message)}</Say>`;
     body.set('Twiml', `<Response>${say}<Pause length="1"/>${say}</Response>`);
