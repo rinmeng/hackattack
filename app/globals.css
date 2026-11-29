@@ -31,6 +31,43 @@
   .fade-in-from-top {
     @apply animate-in slide-in-from-top-10 fade-in fill-mode-both duration-500;
   }
+
+  /* Landing hero: a sonar pulse that grows from the sensor and fades out. */
+  .sonar-ring {
+    animation: sonar-ping 3.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sonar-ring {
+      animation: none;
+      opacity: 0.15;
+      transform: scale(0.6);
+    }
+  }
+}
+
+/* Pages built from <Slide>s snap one slide at a time. On small screens, where a slide
+   can be taller than the screen, snapping only helps and never traps the scroll. */
+html:has(.slide-deck) {
+  scroll-snap-type: y proximity;
+}
+
+@media (min-width: 768px) {
+  html:has(.slide-deck) {
+    scroll-snap-type: y mandatory;
+  }
+}
+
+@keyframes sonar-ping {
+  0% {
+    transform: scale(0.2);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
 }
 
 @theme inline {

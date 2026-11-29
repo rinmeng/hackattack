@@ -1,106 +1,338 @@
 import Link from 'next/link';
 
 import {
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui';
-import { Text } from '@/components/Text';
-// import Messages from '@/components/Messages';
-import { getDelayClass } from '@/utils/animations';
-import { ArrowRight, SquareArrowOutUpRight } from 'lucide-react';
+  ArrowRight,
+  AudioLines,
+  BellRing,
+  CameraOff,
+  ChevronDown,
+  HardDrive,
+  MicOff,
+  MoonStar,
+  Radio,
+  ScanLine,
+  Smartphone,
+  Wifi,
+} from 'lucide-react';
 
-const cards = [
+import { HeroSonar } from '@/components/night-watch/HeroSonar';
+import { DopplerShift, SonarSteps } from '@/components/night-watch/SonarPhysics';
+import { Reveal } from '@/components/Reveal';
+import { Slide, SlideDeck } from '@/components/Slide';
+import { SlideDots } from '@/components/SlideDots';
+import { Text } from '@/components/Text';
+import { Badge, Button } from '@/components/ui';
+
+const slides = [
+  { id: 'intro', label: 'Intro' },
+  { id: 'how', label: 'How it works' },
+  { id: 'sonar', label: 'Sonar' },
+  { id: 'doppler', label: 'Doppler shift' },
+  { id: 'privacy', label: 'Privacy' },
+  { id: 'start', label: 'Get started' },
+] as const;
+
+const heroStats = [
+  { value: '18–20.5k', label: 'Hz sonar tone' },
+  { value: '50×/s', label: 'motion checks' },
+  { value: '0', label: 'audio recorded' },
+  { value: '$0', label: 'new hardware' },
+];
+
+const steps = [
   {
-    title: 'Fast Development',
-    description: 'Start building immediately',
-    content:
-      '65+ shadcn/ui components on Base UI, Supabase auth wiring, and dark mode, all ready to go out of the box.',
+    icon: Smartphone,
+    title: 'Place a sensor',
+    description:
+      'Open the sensor page on an old phone or laptop and leave it in a room that should be empty at night. No app to install.',
   },
   {
-    title: 'Type Safe',
-    description: 'Full TypeScript support',
-    content:
-      'TypeScript 7 across the app, Zod schemas for forms, and shared types in one place under lib/types.',
+    icon: ScanLine,
+    title: 'It learns the room',
+    description:
+      'For 30 seconds it scans the room’s background noise, so a humming fridge or a fan isn’t mistaken for someone. Then the sonar starts watching.',
   },
   {
-    title: 'Production Ready',
-    description: 'Deploy with confidence',
-    content:
-      'Formatting and linting checked in CI, Vercel Analytics built in, and one-click deploy to Vercel.',
+    icon: BellRing,
+    title: '“Was this you?”',
+    description:
+      'When the sonar picks up movement, the dashboard asks. Answer “Yes, me” or “Not me”. Every answer is kept as a log you can look back on.',
   },
+];
+
+const privacy = [
+  {
+    icon: CameraOff,
+    title: 'No cameras',
+    description:
+      'Motion comes from sonar echoes, never video. It works in the dark and in rooms where a camera would never be okay.',
+  },
+  {
+    icon: MicOff,
+    title: 'No recordings',
+    description:
+      'Each device turns sound into a few numbers every 100 ms. Raw audio is never stored or sent, so there’s nothing to leak.',
+  },
+  {
+    icon: Wifi,
+    title: 'Stays on your network',
+    description:
+      'Sensors talk to your dashboard over your own local network. No third-party services are involved.',
+  },
+  {
+    icon: HardDrive,
+    title: 'Hardware you already own',
+    description:
+      'Any device with a speaker, a microphone and a browser can be a sensor. Give the phone in your drawer a new job.',
+  },
+];
+
+const startSteps = [
+  'Open the sensor page on the spare device',
+  'Press Start and step back for the room scan',
+  'Watch it appear live on the dashboard',
 ];
 
 export default function Home() {
   return (
-    <div className='container mx-auto px-4 nb-padding fade-in-from-bottom'>
-      <div className='mx-auto max-w-6xl gap-6 flex flex-col'>
-        <div className='text-center'>
-          <Text variant='hd-xxl' className='mb-4 tracking-tight fade-in-from-bottom'>
-            Next.js Starter Template
-          </Text>
-          <Text
-            variant='muted'
-            size='md'
-            className='mx-auto max-w-2xl fade-in-from-bottom delay-[100ms]'
+    <SlideDeck>
+      <SlideDots slides={slides} />
+
+      {/* 1. Intro */}
+      <Slide id='intro' label='Intro'>
+        <div
+          aria-hidden
+          className='pointer-events-none absolute inset-x-0 top-0 -z-10 h-[36rem]
+            bg-[radial-gradient(ellipse_at_top,var(--color-primary)_0%,transparent_60%)]
+            opacity-10 dark:opacity-20'
+        />
+        <div className='grid grid-cols-1 items-center gap-12 lg:grid-cols-[1.1fr_1fr]'>
+          <div
+            className='flex flex-col items-center gap-6 text-center lg:items-start
+              lg:text-left'
           >
-            A modern boilerplate with Next.js 16, React 19, shadcn/ui, Tailwind CSS v4,
-            and Supabase. Get started building your next project with this
-            production-ready starter, beautifully designed by rin.
-          </Text>
-        </div>
-
-        <div className='grid gap-6 md:grid-cols-3 delay-[300ms]'>
-          {cards.map((card, idx) => (
-            <Card
-              key={card.title}
-              className={`fade-in-from-bottom ${getDelayClass(idx + 5)}`}
+            <Badge variant='outline' className='fade-in-from-bottom gap-1.5'>
+              <AudioLines /> Camera-free home sensing
+            </Badge>
+            <Text
+              variant='hd-xxl'
+              as='h1'
+              className='fade-in-from-bottom tracking-tight delay-[100ms]'
             >
-              <CardHeader>
-                <CardTitle>{card.title}</CardTitle>
-                <CardDescription>{card.description}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Text variant='muted' size='sm'>
-                  {card.content}
-                </Text>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-
-        <div className='text-center'>
-          <div className='flex flex-wrap justify-center gap-4'>
-            <Link href='/features'>
-              <Button size='lg' className='fade-in-from-bottom delay-[550ms]'>
-                Check out the features <ArrowRight />
+              Your old phone is now a sonar.
+            </Text>
+            <Text
+              variant='muted'
+              size='lg'
+              className='fade-in-from-bottom max-w-xl delay-[200ms]'
+            >
+              Night Watch turns spare phones and laptops into private night sensors. They
+              send out a near-ultrasonic tone, catch the Doppler shift when something
+              moves, and ask you &ldquo;Was this you?&rdquo;. No cameras, and no audio is
+              ever recorded.
+            </Text>
+            <div
+              className='fade-in-from-bottom flex flex-wrap justify-center gap-3
+                delay-[300ms] lg:justify-start'
+            >
+              <Button
+                size='lg'
+                nativeButton={false}
+                render={<Link href='/night-watch' />}
+              >
+                Open dashboard <ArrowRight />
               </Button>
-            </Link>
+              <Button
+                size='lg'
+                variant='outline'
+                nativeButton={false}
+                render={<Link href='/night-watch/sensor' />}
+              >
+                <Radio /> Make this device a sensor
+              </Button>
+            </div>
+            <dl
+              className='fade-in-from-bottom grid w-full max-w-xl grid-cols-2 gap-4
+                border-t pt-6 delay-[400ms] sm:grid-cols-4'
+            >
+              {heroStats.map((stat) => (
+                <div key={stat.label} className='flex flex-col gap-0.5'>
+                  <dt className='order-2 text-xs text-muted-foreground'>{stat.label}</dt>
+                  <dd className='font-mono text-lg font-semibold'>{stat.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <div className='fade-in-from-bottom delay-[300ms]'>
+            <HeroSonar />
+          </div>
+        </div>
+        <a
+          href='#how'
+          aria-label='Next: how it works'
+          className='absolute bottom-6 left-1/2 hidden -translate-x-1/2 animate-bounce
+            text-muted-foreground hover:text-foreground motion-reduce:animate-none
+            md:block'
+        >
+          <ChevronDown className='size-6' />
+        </a>
+      </Slide>
+
+      {/* 2. How it works */}
+      <Slide id='how' label='How it works' muted>
+        <div className='flex flex-col gap-14'>
+          <Reveal className='flex max-w-3xl flex-col gap-4'>
+            <Text
+              variant='muted'
+              size='sm'
+              className='font-mono tracking-widest uppercase'
+            >
+              How it works
+            </Text>
+            <Text variant='hd-xl' as='h2' className='tracking-tight'>
+              From a drawer gadget to a night sensor in three steps
+            </Text>
+          </Reveal>
+          <ol className='relative grid gap-12 lg:grid-cols-3 lg:gap-10'>
+            {/* Connecting line behind the step numbers */}
+            <div
+              aria-hidden
+              className='absolute top-7 right-0 left-0 hidden h-px bg-border lg:block'
+            />
+            {steps.map((step, idx) => (
+              <li key={step.title} className='relative'>
+                <Reveal index={idx + 1} className='flex flex-col gap-5'>
+                  <div className='flex items-center gap-4'>
+                    <div
+                      className='flex size-14 items-center justify-center rounded-2xl
+                        border bg-background shadow-sm'
+                    >
+                      <step.icon className='size-7' />
+                    </div>
+                    <Text
+                      variant='hd-xl'
+                      as='span'
+                      className='font-mono font-semibold text-muted-foreground/40'
+                    >
+                      0{idx + 1}
+                    </Text>
+                  </div>
+                  <Text variant='hd-md' as='h3'>
+                    {step.title}
+                  </Text>
+                  <Text variant='muted' size='lg'>
+                    {step.description}
+                  </Text>
+                </Reveal>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </Slide>
+
+      {/* 3. Sonar */}
+      <Slide id='sonar' label='Sonar'>
+        <SonarSteps />
+      </Slide>
+
+      {/* 4. Doppler shift */}
+      <Slide id='doppler' label='Doppler shift' muted>
+        <DopplerShift />
+      </Slide>
+
+      {/* 5. Privacy */}
+      <Slide id='privacy' label='Privacy'>
+        <div className='grid gap-14 lg:grid-cols-[1fr_1.5fr] lg:items-start'>
+          <Reveal from='left' className='flex flex-col gap-4'>
+            <Text
+              variant='muted'
+              size='sm'
+              className='font-mono tracking-widest uppercase'
+            >
+              Privacy
+            </Text>
+            <Text variant='hd-xl' as='h2' className='tracking-tight'>
+              It can&apos;t spy on you.
+            </Text>
+            <Text variant='muted' size='lg'>
+              Night Watch is built so that nothing it collects could embarrass you. It
+              knows that something moved in a room, and nothing else.
+            </Text>
+          </Reveal>
+          <ul className='flex flex-col divide-y'>
+            {privacy.map((item, idx) => (
+              <li key={item.title}>
+                <Reveal index={idx + 1} from='right' className='flex gap-5 py-6'>
+                  <item.icon className='mt-1 size-8 shrink-0' />
+                  <div className='flex flex-col gap-1.5'>
+                    <Text variant='hd-sm' as='h3'>
+                      {item.title}
+                    </Text>
+                    <Text variant='muted' size='md'>
+                      {item.description}
+                    </Text>
+                  </div>
+                </Reveal>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </Slide>
+
+      {/* 6. Get started */}
+      <Slide id='start' label='Get started' muted>
+        <div className='flex flex-col items-center gap-10 text-center'>
+          <Reveal className='flex flex-col items-center gap-5'>
+            <div
+              className='flex size-16 items-center justify-center rounded-2xl border
+                bg-background shadow-sm'
+            >
+              <MoonStar className='size-8' />
+            </div>
+            <Text variant='hd-xxl' as='h2' className='tracking-tight'>
+              Got a spare device?
+            </Text>
+            <Text variant='muted' size='lg' className='max-w-xl'>
+              Put it to work tonight. It takes about a minute.
+            </Text>
+          </Reveal>
+          <ol className='grid w-full max-w-4xl gap-4 sm:grid-cols-3'>
+            {startSteps.map((step, idx) => (
+              <li key={step}>
+                <Reveal
+                  index={idx + 1}
+                  className='flex h-full flex-col items-center gap-2 rounded-2xl border
+                    bg-background p-6 shadow-sm'
+                >
+                  <Text variant='hd-lg' as='span' className='font-mono font-semibold'>
+                    {idx + 1}
+                  </Text>
+                  <Text variant='muted' size='md'>
+                    {step}
+                  </Text>
+                </Reveal>
+              </li>
+            ))}
+          </ol>
+          <Reveal index={4} className='flex flex-wrap justify-center gap-3'>
+            <Button
+              size='lg'
+              nativeButton={false}
+              render={<Link href='/night-watch/sensor' />}
+            >
+              <Radio /> Start a sensor
+            </Button>
             <Button
               size='lg'
               variant='outline'
-              className='fade-in-from-bottom delay-[600ms]'
               nativeButton={false}
-              render={
-                <a
-                  href='https://github.com/web-8th/next-shadcn-supabase-starter'
-                  target='_blank'
-                  rel='noopener noreferrer'
-                />
-              }
+              render={<Link href='/night-watch' />}
             >
-              View on GitHub <SquareArrowOutUpRight />
+              Open dashboard <ArrowRight />
             </Button>
-          </div>
+          </Reveal>
         </div>
-        {/* if you want a quick test for data base stuff, make sure you uncomment this and check the component.*/}
-        {/* <div className='fade-in-from-bottom delay-[700ms]'>
-          <Messages />
-        </div> */}
-      </div>
-    </div>
+      </Slide>
+    </SlideDeck>
   );
 }
