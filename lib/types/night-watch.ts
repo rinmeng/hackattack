@@ -120,6 +120,8 @@ export interface NwLiveFrame {
   velocity: number;
   /** Sonar checks dropped as noise in this frame (absent from older sensors). */
   noise?: number;
+  /** The sonar tone's spectrum this frame (sonar sensors only), for the ridgeline. */
+  scope?: NwSonarScope;
 }
 
 /** A batch of live frames from one device, as sent over /api/night-watch/live. */
@@ -163,8 +165,8 @@ export interface NwCoverage {
 }
 
 /**
- * Live view of the sonar tone for the sensor page only (never sent). dB values for
- * SONAR_SCOPE_BINS bins either side of the tone's peak.
+ * Live view of the sonar tone: dB values for SONAR_SCOPE_BINS bins either side of the
+ * tone's peak. Relayed with live frames to the main brain view, never stored.
  */
 export interface NwSonarScope {
   db: number[];

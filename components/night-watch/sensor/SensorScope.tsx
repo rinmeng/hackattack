@@ -1,9 +1,15 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 
 import { Text } from '@/components/Text';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui';
 import { ScopeScreen } from '@/components/night-watch/ScopeScreen';
 import { VelocityTrace } from '@/components/night-watch/VelocityTrace';
 import {
@@ -12,15 +18,21 @@ import {
   SUSTAIN_FRAMES,
 } from '@/lib/night-watch/sensor/detector';
 import { scopePalette, withAlpha } from '@/lib/night-watch/scope-theme';
-import type { NwFrame, NwLiveFrame, NwMode, NwSonarScope } from '@/lib/types';
+import type { NwLiveFrame, NwMode, NwSonarScope } from '@/lib/types';
 
 interface SensorScopeProps {
-  scope: NwSonarScope | null;
-  frame: NwFrame | null;
-  mode: NwMode;
+  /** Last 10 s of frames, oldest first; sonar frames carry their spectrum. */
   history: NwLiveFrame[];
+  mode: NwMode;
   alertTimes: number[];
-  echo: { z: number; guardZ: number; calibrating: boolean } | null;
+  /** Detector internals, only known on the sensor itself. */
+  echo?: { z: number; guardZ: number; calibrating: boolean } | null;
+  /** Card title (default "Live view"), e.g. the room on the main brain. */
+  title?: string;
+  /** Shown under the title, e.g. the device name. */
+  subtitle?: string;
+  /** The sensor stopped or went offline: hold the plots still. */
+  paused?: boolean;
 }
 
 /** Sizes the canvas backing store to its CSS size and returns a 2D context. */
@@ -49,19 +61,26 @@ const TOP_PX = 18;
  * as wireframe ridges. The still tone is the peak; motion widens its slopes (blue =
  * away on the left, pink = toward on the right).
  */
-function drawSpectrum(canvas: HTMLCanvasElement, scope: NwSonarScope, rows: number[][]) {
+function drawSpectrum(canvas: HTMLCanvasElement, scopes: NwSonarScope[]) {
   const p = prepare(canvas);
   if (!p) return;
   const { ctx, w, h } = p;
   const c = scopePalette(canvas);
+  const scope = scopes[scopes.length - 1];
   const n = scope.db.length;
   const peak = scope.db[scope.center];
   const floor = Math.max(Math.min(...scope.db), peak - 70);
   const norm = (db: number) => (Math.max(db, floor) - floor) / (peak - floor || 1);
 
-  if (rows.length && rows[0].length !== n) rows.length = 0;
-  rows.push(scope.db.map(norm));
-  if (rows.length > RIDGE_ROWS) rows.splice(0, rows.length - RIDGE_ROWS);
+  // Each ridge scaled to its own peak, so the tone stays the summit as levels drift.
+  const rows = scopes
+    .slice(-RIDGE_ROWS)
+    .filter((s) => s.db.length === n)
+    .map((s) => {
+      const top = s.db[s.center];
+      const low = Math.max(Math.min(...s.db), top - 70);
+      return s.db.map((v) => (Math.max(v, low) - low) / (top - low || 1));
+    });
 
   const bottom = h - AXIS_PX;
   const depthPx = (bottom - TOP_PX) * 0.45;
@@ -157,40 +176,48 @@ function drawSpectrum(canvas: HTMLCanvasElement, scope: NwSonarScope, rows: numb
   ctx.fillText(`+${span} Hz`, w - 8, h - 2);
 }
 
-/** Live, local-only view: sonar tone spread and a scrolling velocity trace. */
+/**
+ * Live view of one sensor: the sonar ridgeline and a scrolling velocity trace. Used on
+ * the sensor itself and, from relayed frames, on the main brain.
+ */
 export function SensorScope({
-  scope,
-  frame,
-  mode,
   history,
+  mode,
   alertTimes,
-  echo,
+  echo = null,
+  title = 'Live view',
+  subtitle,
+  paused,
 }: SensorScopeProps) {
   const spectrumRef = useRef<HTMLCanvasElement | null>(null);
-  const ridgeRef = useRef<number[][]>([]);
+  const frame = history.length > 0 ? history[history.length - 1] : null;
+  const scopes = useMemo(
+    () => history.flatMap((f) => (f.scope ? [f.scope] : [])),
+    [history]
+  );
+  const sonar = mode === 'sonar' && scopes.length > 0;
 
   useEffect(() => {
-    if (scope && spectrumRef.current)
-      drawSpectrum(spectrumRef.current, scope, ridgeRef.current);
-  }, [scope]);
+    if (sonar && spectrumRef.current) drawSpectrum(spectrumRef.current, scopes);
+  }, [sonar, scopes]);
 
   if (!frame) return null;
 
-  const sonar = mode === 'sonar' && scope !== null;
   // From the on-device detector: echo-energy velocity, gated against noise.
-  const speed = Math.abs(frame.velocity ?? 0);
+  const speed = Math.abs(frame.velocity);
   const noisy = (frame.noise ?? 0) > 0;
   const direction =
     noisy || speed < 0.05
       ? 'still'
-      : (frame.velocity ?? 0) > 0
+      : frame.velocity > 0
         ? 'toward the device'
         : 'away from the device';
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Live view</CardTitle>
+        <CardTitle>{title}</CardTitle>
+        {subtitle && <CardDescription>{subtitle}</CardDescription>}
       </CardHeader>
       <CardContent className='flex flex-col gap-3'>
         {sonar && (
@@ -230,6 +257,7 @@ export function SensorScope({
           }))}
           markers={alertTimes.map((t) => ({ t, label: 'ALERT' }))}
           variant='scope'
+          paused={paused}
         />
       </CardContent>
     </Card>

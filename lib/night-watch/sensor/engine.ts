@@ -509,13 +509,15 @@ export class SensorEngine {
       noise,
     };
     this.frames.push(frame);
-    this.liveQueue.push({
+    const live: NwLiveFrame = {
       t: frame.t,
       rms: frame.rms,
       motion: frame.motion,
       velocity: frame.velocity ?? 0,
       noise,
-    });
+      ...(scope ? { scope } : {}),
+    };
+    this.liveQueue.push(live);
     if (this.liveQueue.length > 50) this.liveQueue.splice(0, this.liveQueue.length - 50);
 
     // Keep at most 60 s while offline.
@@ -531,13 +533,6 @@ export class SensorEngine {
           Math.ceil(drop / (POST_INTERVAL_MS / FRAME_INTERVAL_MS)),
       });
     }
-    const live: NwLiveFrame = {
-      t: frame.t,
-      rms: frame.rms,
-      motion: frame.motion,
-      velocity: frame.velocity ?? 0,
-      noise,
-    };
     const history = [...this.state.history, live].filter(
       (f) => frame.t - f.t <= TRACE_WINDOW_MS
     );
