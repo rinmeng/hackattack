@@ -174,18 +174,14 @@ export default function Home() {
               className='fade-in-from-bottom flex flex-wrap justify-center gap-3
                 delay-[300ms] lg:justify-start'
             >
-              <Button
-                size='lg'
-                nativeButton={false}
-                render={<Link href='/night-watch' />}
-              >
+              <Button size='lg' nativeButton={false} render={<Link href='/dashboard' />}>
                 Open dashboard <ArrowRight />
               </Button>
               <Button
                 size='lg'
                 variant='outline'
                 nativeButton={false}
-                render={<Link href='/night-watch/sensor' />}
+                render={<Link href='/sensor' />}
               >
                 <Radio /> Make this device a sensor
               </Button>
@@ -345,18 +341,14 @@ export default function Home() {
             ))}
           </ol>
           <Reveal index={4} className='flex flex-wrap justify-center gap-3'>
-            <Button
-              size='lg'
-              nativeButton={false}
-              render={<Link href='/night-watch/sensor' />}
-            >
+            <Button size='lg' nativeButton={false} render={<Link href='/sensor' />}>
               <Radio /> Start a sensor
             </Button>
             <Button
               size='lg'
               variant='outline'
               nativeButton={false}
-              render={<Link href='/night-watch' />}
+              render={<Link href='/dashboard' />}
             >
               Open dashboard <ArrowRight />
             </Button>

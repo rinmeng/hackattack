@@ -334,5 +334,5 @@ for (let c = 0, t0 = start; t0 < end; c++, t0 += CHUNK) {
 
 console.log(
   `\nDone in ${Math.round((Date.now() - startedAt) / 1000)} s: ${seconds} device-seconds, ` +
-    `${events} events. Open ${baseUrl}/night-watch`
+    `${events} events. Open ${baseUrl}/dashboard`
 );

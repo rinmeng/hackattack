@@ -2,8 +2,8 @@
 
 Turn old laptops and phones into camera-free home sensors, for nights and for when you're away. Each sensor scans its room's background noise, then watches for movement with a near-ultrasonic sonar tone (18–20.5 kHz) and asks "Was this you?" on the dashboard. No audio is recorded, and everything stays on your local network.
 
-- **Dashboard:** `/night-watch` (live traces, alerts, anomaly log, sensor health)
-- **Sensor:** `/night-watch/sensor` (open it on the device you want to use as a sensor)
+- **Dashboard:** `/dashboard` (live traces, alerts, anomaly log, sensor health)
+- **Sensor:** `/sensor` (open it on the device you want to use as a sensor)
 - **Running a demo, phone certificates, tuning:** [docs/planning/night-watch/runbook.md](docs/planning/night-watch/runbook.md)
 
 **Stack:** Next.js 16 · React 19 · TypeScript 7 · shadcn/ui (base-lyra, on Base UI) · Supabase · Tailwind v4 · pnpm
@@ -87,7 +87,8 @@ hackattack/
 │   ├── layout.tsx            #   Root layout: providers, Navbar, metadata
 │   ├── page.tsx              #   Landing page (/)
 │   ├── icon.svg              #   Favicon
-│   ├── night-watch/          #   /night-watch dashboard and /night-watch/sensor
+│   ├── dashboard/            #   /dashboard: live traces, alerts, anomalies, health
+│   ├── sensor/               #   /sensor: turns this device into a sensor
 │   ├── api/night-watch/      #   Sensor ingest, live stream, events, export
 │   ├── globals.css           #   Tailwind v4 theme (colors, dark mode, animations)
 │   ├── login/                #   /login
