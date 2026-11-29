@@ -32,7 +32,7 @@ We explain Ultrasense with **sonar** and the **Doppler effect** only. We never m
 tone's frequency, so the talk stays on what it does rather than on side questions (pets and
 so on).
 
-- Say: _sonar_, _sound_, _echo_, _Doppler effect_, _like a bat_, _like a police speed gun_.
+- Say: _sonar_, _sound_, _echo_, _Doppler effect_, _like a bat_.
 - Don't say: any number in hertz or kilohertz, _ultrasonic_, _high-pitched_, _a tone you can't
   hear_, or anything about who can or can't hear it.
 - Keep the sensor phone's screen off the projector (it shows the frequency), and don't show
@@ -99,8 +99,7 @@ _Hand over to P3._
 > **Doppler:** when something moves, its echo changes. Walls and furniture don't move, so
 > their echoes never change, and the phone ignores them. Only motion shows up.
 >
-> It's the same trick police use to catch speeders with a speed gun, just with sound
-> instead of radio. And it never takes a single picture.
+> And it never takes a single picture.
 
 _Optional:_ "When you set it up, it first listens to the room for 30 seconds, so the fridge
 humming doesn't count as a burglar."

@@ -269,7 +269,7 @@ export const PITCH_SLIDES: PitchSlide[] = [
     steps: 0,
     notes: [
       'Walk the three tiles left to right, one sentence each.',
-      'Speed gun line: “Same trick police use to catch speeders, just with sound instead of radio.”',
+      'Close on: “And it never takes a single picture.”',
       'Never name a frequency or call it high-pitched. If asked, see the Q&A in the script.',
     ],
     render: () => (
@@ -313,7 +313,7 @@ export const PITCH_SLIDES: PitchSlide[] = [
           ))}
         </div>
         <Text as='p' className='fade-in-from-bottom text-3xl delay-[600ms]'>
-          The same trick as a police speed gun, with sound instead of radio.
+          And it never takes a single picture.
         </Text>
       </div>
     ),
