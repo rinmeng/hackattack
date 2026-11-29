@@ -26,6 +26,7 @@ const isUnanswered = (e: NwEventRow) => e.resolved_at === null && e.status === '
 const noop = () => undefined;
 
 const SOUND_STORAGE_KEY = 'night-watch:alert-sound';
+const ENABLED_STORAGE_KEY = 'night-watch:alerts-enabled';
 
 /**
  * Turns each new event into a "Was this you?" toast (with Yes / No), a browser
@@ -49,6 +50,23 @@ export function AlertCenter() {
     const saved = localStorage.getItem(SOUND_STORAGE_KEY);
     // oxlint-disable-next-line react/set-state-in-effect -- syncing once from localStorage (an external system) after mount; reading it during render would break hydration
     if (isAlertSound(saved)) setSound(saved);
+    if (localStorage.getItem(ENABLED_STORAGE_KEY) !== '1') return;
+    // Alerts were left on last visit. Notifications work straight away, but the
+    // browser keeps audio blocked until the first click or key press on the page.
+    setPermission(
+      typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
+    );
+    setEnabled(true);
+    const unlock = () => {
+      audioRef.current ??= new AudioContext();
+      void audioRef.current.resume();
+    };
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
   }, []);
   // Events already alerted on, so each one alerts once.
   const seenRef = useRef<Set<string> | null>(null);
@@ -219,7 +237,13 @@ export function AlertCenter() {
       setPermission(Notification.permission);
     }
     setEnabled(true);
+    localStorage.setItem(ENABLED_STORAGE_KEY, '1');
     playAlertSound(audioRef.current, sound);
+  };
+
+  const mute = () => {
+    setEnabled(false);
+    localStorage.setItem(ENABLED_STORAGE_KEY, '0');
   };
 
   // Picking a sound saves it and plays a preview (the change is a user gesture,
@@ -271,7 +295,7 @@ export function AlertCenter() {
           ))}
         </NativeSelect>
         {enabled ? (
-          <Button size='sm' variant='outline' onClick={() => setEnabled(false)}>
+          <Button size='sm' variant='outline' onClick={mute}>
             <BellOff /> Mute alerts
           </Button>
         ) : (
