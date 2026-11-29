@@ -39,6 +39,17 @@ export function createSupabaseStore(): NightWatchStore {
       fail('set baseline start', error);
     },
 
+    async setDisplayName(deviceId, name) {
+      const { data, error } = await db()
+        .from('nw_devices')
+        .update({ display_name: name })
+        .eq('id', deviceId)
+        .select()
+        .maybeSingle();
+      fail('rename device', error);
+      return data;
+    },
+
     async upsertDevice(device) {
       const { error } = await db()
         .from('nw_devices')

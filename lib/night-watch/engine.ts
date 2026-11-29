@@ -193,7 +193,15 @@ export async function ingest(
   });
 
   await store.insertReadings(rows.map((r) => r.insert));
-  const created = await detect(store, device, rows, simulated, startedAt);
+  // The vacation call names the device the way the dashboard does.
+  const room = known?.display_name ?? device.room;
+  const created = await detect(
+    store,
+    { id: device.id, room },
+    rows,
+    simulated,
+    startedAt
+  );
   return {
     ok: true,
     seconds: rows.length,

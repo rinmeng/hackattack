@@ -93,6 +93,7 @@ export function createMemoryStore(): NightWatchStore {
         health: d.health ?? old?.health ?? {},
         last_seen_at: d.last_seen_at ?? old?.last_seen_at ?? null,
         baseline_from: d.baseline_from ?? old?.baseline_from ?? null,
+        display_name: d.display_name ?? old?.display_name ?? null,
         created_at: old?.created_at ?? d.created_at ?? nowIso(),
       });
     },
@@ -101,6 +102,14 @@ export function createMemoryStore(): NightWatchStore {
       const old = state().devices.get(deviceId);
       if (old)
         state().devices.set(deviceId, { ...old, baseline_from: from ? iso(from) : null });
+    },
+
+    async setDisplayName(deviceId, name) {
+      const old = state().devices.get(deviceId);
+      if (!old) return null;
+      const next = { ...old, display_name: name };
+      state().devices.set(deviceId, next);
+      return next;
     },
 
     async listDevices() {

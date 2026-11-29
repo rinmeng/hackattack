@@ -81,6 +81,7 @@ export type Database = {
           baseline_from: string | null;
           capabilities: NonNullable<Json>;
           created_at: string;
+          display_name: string | null;
           health: NonNullable<Json>;
           id: string;
           last_seen_at: string | null;
@@ -93,6 +94,7 @@ export type Database = {
           baseline_from?: string | null;
           capabilities?: NonNullable<Json>;
           created_at?: string;
+          display_name?: string | null;
           health?: NonNullable<Json>;
           id: string;
           last_seen_at?: string | null;
@@ -104,6 +106,7 @@ export type Database = {
           baseline_from?: string | null;
           capabilities?: NonNullable<Json>;
           created_at?: string;
+          display_name?: string | null;
           health?: NonNullable<Json>;
           id?: string;
           last_seen_at?: string | null;
