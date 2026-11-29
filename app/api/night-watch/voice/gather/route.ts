@@ -11,10 +11,9 @@ import {
 } from '@/lib/night-watch/twilio';
 import { verifyTwilioSignature } from '@/lib/night-watch/twilio-signature';
 import {
-  deleteVoiceSession,
-  getVoiceSession,
-  putVoiceSession,
-} from '@/lib/night-watch/voice-session';
+  decodeVoiceSession,
+  encodeVoiceSession,
+} from '@/lib/night-watch/voice-session-token';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,10 +30,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid Twilio signature.' }, { status: 403 });
   }
 
-  const callSid = String(form?.get('CallSid') ?? '');
+  const url = new URL(request.url);
   const speech = String(form?.get('SpeechResult') ?? '').trim();
-
-  const session = callSid ? getVoiceSession(callSid) : null;
+  const session = decodeVoiceSession(url.searchParams.get('s'));
   if (!session) {
     return twimlResponse(
       sayHangup(
@@ -45,7 +43,6 @@ export async function POST(request: Request) {
 
   const userTurns = session.turns.filter((t) => t.role === 'user').length;
   if (userTurns >= VOICE_MAX_TURNS) {
-    deleteVoiceSession(callSid);
     return twimlResponse(
       sayHangup(
         `We've been on a bit — I'll wrap up here. Check your ${SITE_NAME} dashboard if you need more. Talk soon.`
@@ -55,12 +52,11 @@ export async function POST(request: Request) {
 
   const { say, done } = await nextAgentTurn(session, speech || '(no speech)');
   if (done) {
-    deleteVoiceSession(callSid);
     return twimlResponse(sayHangup(say));
   }
 
-  putVoiceSession(callSid, session);
   const base = voiceWebhookBase() ?? new URL(request.url).origin;
-  const gatherUrl = `${base}/api/night-watch/voice/gather`;
-  return twimlResponse(sayGather(say, gatherUrl));
+  const gatherUrl = new URL('/api/night-watch/voice/gather', base);
+  gatherUrl.searchParams.set('s', encodeVoiceSession(session));
+  return twimlResponse(sayGather(say, gatherUrl.toString()));
 }

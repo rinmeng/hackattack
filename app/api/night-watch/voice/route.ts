@@ -3,13 +3,13 @@ import { NextResponse } from 'next/server';
 import { openingPrompt } from '@/lib/night-watch/alfred-voice';
 import { sayGather, twimlResponse, voiceWebhookBase } from '@/lib/night-watch/twilio';
 import { verifyTwilioSignature } from '@/lib/night-watch/twilio-signature';
-import { putVoiceSession } from '@/lib/night-watch/voice-session';
+import { encodeVoiceSession } from '@/lib/night-watch/voice-session-token';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * Twilio hits this when the vacation alert call is answered.
- * Prompts the Alfred/Llama safety check-in and gathers speech.
+ * Prompts the Alfred safety check-in and gathers speech (Gather + HF path).
  */
 export async function POST(request: Request) {
   const form = await request.formData().catch(() => null);
@@ -32,14 +32,15 @@ export async function POST(request: Request) {
   }
 
   const opening = openingPrompt(room, reason);
-  putVoiceSession(callSid, {
+  const session = {
     room,
     reason,
-    phase: 'safety',
-    turns: [{ role: 'agent', text: opening }],
-  });
+    phase: 'safety' as const,
+    turns: [{ role: 'agent' as const, text: opening }],
+  };
 
   const base = voiceWebhookBase() ?? new URL(request.url).origin;
-  const gatherUrl = `${base}/api/night-watch/voice/gather`;
-  return twimlResponse(sayGather(opening, gatherUrl));
+  const gatherUrl = new URL('/api/night-watch/voice/gather', base);
+  gatherUrl.searchParams.set('s', encodeVoiceSession(session));
+  return twimlResponse(sayGather(opening, gatherUrl.toString()));
 }

@@ -3,8 +3,9 @@ import 'server-only';
 import { SITE_NAME } from '@/config/site';
 
 import { isAlfredVoiceConfigured } from './alfred-voice';
+import { isBlandVoiceConfigured, placeBlandAlertCall } from './bland-voice';
 
-/** True when every env var a call needs is set. */
+/** True when every env var a Twilio REST call needs is set. */
 export function isTwilioConfigured(): boolean {
   return Boolean(
     process.env.TWILIO_ACCOUNT_SID &&
@@ -14,14 +15,37 @@ export function isTwilioConfigured(): boolean {
   );
 }
 
-/** Names of the Twilio env vars that are still empty. */
+/** True when any outbound alert path can place a call (Bland or Twilio). */
+export function isAlertCallConfigured(): boolean {
+  return isBlandVoiceConfigured() || isTwilioConfigured();
+}
+
+/** Names of env vars still empty for the active alert-call path. */
 export function missingTwilioEnv(): string[] {
+  if (isBlandVoiceConfigured()) return [];
+  if (process.env.BLAND_AI_API_KEY?.trim()) {
+    return ['NIGHT_WATCH_ALERT_PHONE'].filter((name) => !process.env[name]);
+  }
   return [
     'TWILIO_ACCOUNT_SID',
     'TWILIO_AUTH_TOKEN',
     'TWILIO_FROM_NUMBER',
     'NIGHT_WATCH_ALERT_PHONE',
   ].filter((name) => !process.env[name]);
+}
+
+/** External Alfred-style Pipecat/CSM WebSocket (wss://…), if someone runs that stack. */
+function voiceStreamUrl(): string | null {
+  const raw =
+    process.env.VOICE_WS_URL?.trim() || process.env.PIPECAT_WS_URL?.trim() || '';
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'wss:' && url.protocol !== 'ws:') return null;
+    return url.toString().replace(/\/$/, '');
+  } catch {
+    return null;
+  }
 }
 
 function escapeXml(text: string): string {
@@ -63,33 +87,55 @@ export type PlaceCallContext = {
 
 /**
  * Phones NIGHT_WATCH_ALERT_PHONE.
- * With HF_TOKEN + a public NEXT_PUBLIC_SITE_URL, uses Alfred-style LLM voice webhooks
- * (prompted when the callee picks up). Otherwise reads `message` aloud twice.
+ * Order: Bland (Alfred cloud natural voice) → Media Stream WS (Alfred local hook)
+ * → HF Gather webhooks → static readout.
  */
 export async function placeCall(
   message: string,
   context?: PlaceCallContext
 ): Promise<string> {
+  if (context?.room && isBlandVoiceConfigured()) {
+    return placeBlandAlertCall(context.room, context.reason);
+  }
+
   const missing = missingTwilioEnv();
   if (missing.length > 0) throw new Error(`Missing ${missing.join(', ')} in .env.local`);
+  if (!isTwilioConfigured()) {
+    throw new Error('Twilio is not configured for this alert call path');
+  }
+
   const sid = process.env.TWILIO_ACCOUNT_SID!;
   const token = process.env.TWILIO_AUTH_TOKEN!;
   const base = voiceWebhookBase();
-  const useAlfred = Boolean(base) && isAlfredVoiceConfigured() && Boolean(context?.room);
+  const streamBase = voiceStreamUrl();
+  const useStream = Boolean(streamBase) && Boolean(context?.room);
+  const useAlfred =
+    !useStream && Boolean(base) && isAlfredVoiceConfigured() && Boolean(context?.room);
 
   const body = new URLSearchParams({
     To: process.env.NIGHT_WATCH_ALERT_PHONE!,
     From: process.env.TWILIO_FROM_NUMBER!,
   });
 
-  if (useAlfred && base && context) {
+  if (useStream && streamBase && context) {
+    const ws = new URL(streamBase);
+    ws.searchParams.set('room', context.room);
+    ws.searchParams.set('reason', context.reason);
+    body.set(
+      'Twiml',
+      `<Response><Connect><Stream url="${escapeXml(ws.toString())}">` +
+        `<Parameter name="room" value="${escapeXml(context.room)}"/>` +
+        `<Parameter name="reason" value="${escapeXml(context.reason)}"/>` +
+        `</Stream></Connect></Response>`
+    );
+  } else if (useAlfred && base && context) {
     const url = new URL('/api/night-watch/voice', base);
     url.searchParams.set('room', context.room);
     url.searchParams.set('reason', context.reason);
     body.set('Url', url.toString());
     body.set('Method', 'POST');
   } else {
-    const say = `<Say voice="alice">${escapeXml(message)}</Say>`;
+    const say = `<Say voice="Polly.Joanna-Neural">${escapeXml(message)}</Say>`;
     body.set('Twiml', `<Response>${say}<Pause length="1"/>${say}</Response>`);
   }
 

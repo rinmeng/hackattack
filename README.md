@@ -4,7 +4,7 @@ Turn old laptops and phones into camera-free home sensors, for nights and for wh
 
 - **Dashboard:** `/dashboard` (live traces, alerts, anomaly log, sensor health)
 - **Sensor:** `/sensor` (open it on the device you want to use as a sensor)
-- **Vacation mode:** motion alerts call `NIGHT_WATCH_ALERT_PHONE` via Twilio. With `HF_TOKEN` and a public `NEXT_PUBLIC_SITE_URL`, pickup starts an Alfred/Llama safety check-in (`/api/night-watch/voice`) instead of a static readout.
+- **Vacation mode:** motion alerts call `NIGHT_WATCH_ALERT_PHONE`. Prefer `BLAND_AI_API_KEY` for Alfred-style natural voice (safety check-in + options). Else Twilio Media Streams via `VOICE_WS_URL`, else Gather + `HF_TOKEN` at `/api/night-watch/voice`, else a static readout.
 - **Running a demo, phone certificates, tuning:** [docs/planning/night-watch/runbook.md](docs/planning/night-watch/runbook.md)
 
 **Stack:** Next.js 16 · React 19 · TypeScript 7 · shadcn/ui (base-lyra, on Base UI) · Supabase · Tailwind v4 · pnpm

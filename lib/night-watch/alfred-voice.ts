@@ -64,9 +64,7 @@ function localReply(
       done: true,
     };
   }
-  if (
-    /\b(me|false alarm|that was me|it was me|pet|nothing|all good|i'?m fine)\b/.test(text)
-  ) {
+  if (/\b(false alarm|that was me|it was me|my pet|all good|i'?m fine)\b/.test(text)) {
     session.phase = 'done';
     return {
       say: "Gotcha — I'll treat that as you or a false alarm. Sensors stay on. Talk soon.",
@@ -162,14 +160,14 @@ Return ONLY JSON: {"say":"...","done":true|false,"phase":"safety"|"options"|"don
       phase?: VoicePhase;
     };
     if (typeof parsed.say !== 'string' || !parsed.say.trim()) return null;
-    if (
+    if (parsed.done) {
+      session.phase = 'done';
+    } else if (
       parsed.phase === 'safety' ||
       parsed.phase === 'options' ||
       parsed.phase === 'done'
     ) {
       session.phase = parsed.phase;
-    } else if (parsed.done) {
-      session.phase = 'done';
     } else if (session.phase === 'safety') {
       session.phase = 'options';
     }
@@ -187,9 +185,8 @@ export async function nextAgentTurn(
   session.turns.push({ role: 'user', text: userText });
   const fromLlama = await llamaSay(session, userText).catch(() => null);
   if (fromLlama) {
-    const done = session.phase === 'done';
     session.turns.push({ role: 'agent', text: fromLlama });
-    return { say: fromLlama, done };
+    return { say: fromLlama, done: session.phase === 'done' };
   }
   const local = localReply(session, userText);
   session.turns.push({ role: 'agent', text: local.say });
