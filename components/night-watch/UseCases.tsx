@@ -48,13 +48,10 @@ export function UseCases() {
           <li key={item.title}>
             <Reveal
               index={idx + 1}
-              className='flex h-full flex-col gap-4 rounded-2xl border bg-card p-6
-                shadow-sm'
+              className='flex h-full flex-col gap-4 border bg-card p-6 shadow-sm'
             >
-              <div
-                className='flex size-12 items-center justify-center rounded-xl border
-                  bg-background'
-              >
+              <div className='flex size-12 items-center justify-center border
+                bg-background'>
                 <item.icon className='size-6' />
               </div>
               <Text variant='hd-md' as='h3'>
@@ -66,8 +63,7 @@ export function UseCases() {
               {/* Sample alert, decorative */}
               <div
                 aria-hidden
-                className='flex items-center gap-2 rounded-lg border bg-background px-3
-                  py-2'
+                className='flex items-center gap-2 border bg-background px-3 py-2'
               >
                 <span className='size-2 shrink-0 rounded-full bg-destructive' />
                 <Text size='xs' className='font-medium'>

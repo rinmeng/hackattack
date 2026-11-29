@@ -73,8 +73,8 @@ export function SonarSteps() {
           <li key={step.title}>
             <Reveal index={idx + 1} className='flex gap-5'>
               <div
-                className='flex size-14 shrink-0 items-center justify-center rounded-2xl
-                  border bg-card shadow-sm'
+                className='flex size-14 shrink-0 items-center justify-center border
+                  bg-card shadow-sm'
               >
                 <step.icon className='size-7' />
               </div>
@@ -111,7 +111,7 @@ export function DopplerShift() {
             The Doppler shift
           </Text>
           <div
-            className='rounded-2xl border bg-card px-6 py-5 text-center font-mono text-2xl
+            className='border bg-card px-6 py-5 text-center font-mono text-2xl
               whitespace-nowrap font-semibold tracking-tight shadow-sm sm:text-4xl'
           >
             Δf = 2 · v · f₀ / c
@@ -140,7 +140,7 @@ export function DopplerShift() {
             <Reveal
               key={ex.label}
               index={idx + 2}
-              className='flex flex-col gap-1 rounded-2xl border bg-card p-5 shadow-sm'
+              className='flex flex-col gap-1 border bg-card p-5 shadow-sm'
             >
               <Text variant='muted' size='sm'>
                 {ex.label} · {ex.mps} m/s
