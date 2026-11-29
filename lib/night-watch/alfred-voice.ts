@@ -64,7 +64,9 @@ function localReply(
       done: true,
     };
   }
-  if (/\b(me|false alarm|that was me|it was me|pet|nothing|all good|i'?m fine)\b/.test(text)) {
+  if (
+    /\b(me|false alarm|that was me|it was me|pet|nothing|all good|i'?m fine)\b/.test(text)
+  ) {
     session.phase = 'done';
     return {
       say: "Gotcha — I'll treat that as you or a false alarm. Sensors stay on. Talk soon.",
