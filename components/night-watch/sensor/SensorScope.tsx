@@ -4,12 +4,14 @@ import { useEffect, useRef } from 'react';
 
 import { Text } from '@/components/Text';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui';
+import { ScopeScreen } from '@/components/night-watch/ScopeScreen';
 import { VelocityTrace } from '@/components/night-watch/VelocityTrace';
 import {
   GUARD_NOISE_Z,
   PROXIMITY_Z,
   SUSTAIN_FRAMES,
 } from '@/lib/night-watch/sensor/detector';
+import { SCOPE, withAlpha } from '@/lib/night-watch/scope-theme';
 import type { NwFrame, NwLiveFrame, NwMode, NwSonarScope } from '@/lib/types';
 
 interface SensorScopeProps {
@@ -19,20 +21,6 @@ interface SensorScopeProps {
   history: NwLiveFrame[];
   alertTimes: number[];
   echo: { z: number; guardZ: number; calibrating: boolean } | null;
-}
-
-/** Theme colours, read when drawing (never during render). */
-function palette(el: HTMLElement) {
-  const css = getComputedStyle(el);
-  const v = (name: string, fallback: string) =>
-    css.getPropertyValue(name).trim() || fallback;
-  return {
-    fg: v('--foreground', '#111'),
-    muted: v('--muted-foreground', '#888'),
-    border: v('--border', '#ddd'),
-    away: v('--chart-2', '#3b82f6'),
-    toward: v('--destructive', '#ef4444'),
-  };
 }
 
 /** Sizes the canvas backing store to its CSS size and returns a 2D context. */
@@ -51,84 +39,144 @@ function prepare(canvas: HTMLCanvasElement) {
   return { ctx, w, h };
 }
 
-function drawSpectrum(canvas: HTMLCanvasElement, scope: NwSonarScope) {
+/** Spectra kept for the ridgeline (about 3 s at 10 frames a second). */
+const RIDGE_ROWS = 28;
+const AXIS_PX = 16;
+const TOP_PX = 18;
+
+/**
+ * Ridgeline waterfall: the newest spectrum at the front, older ones stacked behind it
+ * as wireframe ridges. The still tone is the peak; motion widens its slopes (blue =
+ * away on the left, pink = toward on the right).
+ */
+function drawSpectrum(canvas: HTMLCanvasElement, scope: NwSonarScope, rows: number[][]) {
   const p = prepare(canvas);
   if (!p) return;
   const { ctx, w, h } = p;
-  const c = palette(canvas);
   const n = scope.db.length;
   const peak = scope.db[scope.center];
   const floor = Math.max(Math.min(...scope.db), peak - 70);
-  const y = (db: number) =>
-    h - 14 - ((Math.max(db, floor) - floor) / (peak - floor || 1)) * (h - 24);
-  const bw = w / n;
-  const x = (i: number) => i * bw;
+  const norm = (db: number) => (Math.max(db, floor) - floor) / (peak - floor || 1);
 
-  // Calibration spread (the still tone's own width).
-  ctx.fillStyle = c.border;
-  ctx.globalAlpha = 0.5;
-  ctx.fillRect(
-    x(scope.center - scope.calLeft),
-    0,
-    bw * (scope.calLeft + scope.calRight + 1),
-    h - 14
-  );
-  // Current spread beyond calibration: left = moving away, right = moving toward.
-  ctx.globalAlpha = 0.35;
-  if (scope.left > scope.calLeft) {
-    ctx.fillStyle = c.away;
-    ctx.fillRect(
-      x(scope.center - scope.left),
-      0,
-      bw * (scope.left - scope.calLeft),
-      h - 14
-    );
-  }
-  if (scope.right > scope.calRight) {
-    ctx.fillStyle = c.toward;
-    ctx.fillRect(
-      x(scope.center + scope.calRight + 1),
-      0,
-      bw * (scope.right - scope.calRight),
-      h - 14
-    );
-  }
-  ctx.globalAlpha = 1;
+  if (rows.length && rows[0].length !== n) rows.length = 0;
+  rows.push(scope.db.map(norm));
+  if (rows.length > RIDGE_ROWS) rows.splice(0, rows.length - RIDGE_ROWS);
 
-  // Spectrum bars.
-  for (let i = 0; i < n; i++) {
-    const top = y(scope.db[i]);
-    ctx.fillStyle =
-      i === scope.center
-        ? c.fg
-        : i < scope.center - scope.calLeft && i >= scope.center - scope.left
-          ? c.away
-          : i > scope.center + scope.calRight && i <= scope.center + scope.right
-            ? c.toward
-            : c.muted;
-    ctx.fillRect(x(i) + 0.5, top, Math.max(1, bw - 1), h - 14 - top);
+  const bottom = h - AXIS_PX;
+  const depthPx = (bottom - TOP_PX) * 0.45;
+  const ampPx = (bottom - TOP_PX) * 0.6;
+  const rowGap = depthPx / (RIDGE_ROWS - 1);
+
+  // Spread bands behind everything: calibration width, then motion either side.
+  const colX = (i: number) => (i / (n - 1)) * w;
+  const band = (from: number, to: number, color: string, alpha: number) => {
+    ctx.fillStyle = withAlpha(color, alpha);
+    ctx.fillRect(colX(from), TOP_PX, colX(to) - colX(from), bottom - TOP_PX);
+  };
+  band(scope.center - scope.calLeft, scope.center + scope.calRight, SCOPE.trace, 0.05);
+  if (scope.left > scope.calLeft)
+    band(scope.center - scope.left, scope.center - scope.calLeft, SCOPE.away, 0.1);
+  if (scope.right > scope.calRight)
+    band(scope.center + scope.calRight, scope.center + scope.right, SCOPE.toward, 0.1);
+
+  // Oldest (back, top) to newest (front, bottom). Each ridge is filled with the card
+  // colour first so it hides the ridges behind it.
+  const count = rows.length;
+  for (let r = 0; r < count; r++) {
+    const age = count - 1 - r; // 0 = newest
+    const depth = age / (RIDGE_ROWS - 1); // 0 front … 1 back
+    const inset = depth * w * 0.06;
+    const base = bottom - age * rowGap;
+    const amp = ampPx * (1 - depth * 0.35);
+    const xs = (i: number) => inset + (i / (n - 1)) * (w - 2 * inset);
+    const row = rows[r];
+
+    const path = new Path2D();
+    path.moveTo(xs(0), base - row[0] * amp);
+    for (let i = 1; i < n; i++) path.lineTo(xs(i), base - row[i] * amp);
+
+    const fill = new Path2D(path);
+    fill.lineTo(xs(n - 1), base + 1);
+    fill.lineTo(xs(0), base + 1);
+    fill.closePath();
+    ctx.fillStyle = SCOPE.bg;
+    ctx.fill(fill);
+
+    const front = age === 0;
+    ctx.strokeStyle = front ? SCOPE.bright : withAlpha(SCOPE.trace, 0.75 - depth * 0.6);
+    ctx.lineWidth = front ? 1.5 : 1;
+    ctx.lineJoin = 'round';
+    if (front) {
+      ctx.shadowColor = SCOPE.trace;
+      ctx.shadowBlur = 14;
+    }
+    ctx.stroke(path);
+    ctx.shadowBlur = 0;
   }
 
-  // SoundWave's 10% amplitude edge (-20 dB from the peak).
-  ctx.strokeStyle = c.fg;
-  ctx.setLineDash([4, 4]);
+  // Front ridge: colour the motion slopes and mark the peak.
+  const front = rows[count - 1];
+  const fx = (i: number) => (i / (n - 1)) * w;
+  const fy = (i: number) => bottom - front[i] * ampPx;
+  const slope = (from: number, to: number, color: string) => {
+    if (to <= from) return;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.moveTo(fx(from), fy(from));
+    for (let i = from + 1; i <= to; i++) ctx.lineTo(fx(i), fy(i));
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  };
+  if (scope.left > scope.calLeft)
+    slope(scope.center - scope.left, scope.center - scope.calLeft, SCOPE.away);
+  if (scope.right > scope.calRight)
+    slope(scope.center + scope.calRight, scope.center + scope.right, SCOPE.toward);
+  ctx.fillStyle = SCOPE.bright;
+  ctx.shadowColor = SCOPE.trace;
+  ctx.shadowBlur = 10;
   ctx.beginPath();
-  ctx.moveTo(0, y(peak - 20));
-  ctx.lineTo(w, y(peak - 20));
+  ctx.arc(fx(scope.center), fy(scope.center), 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // SoundWave's 10% amplitude edge (-20 dB from the peak), on the front ridge.
+  const edgeY = bottom - norm(peak - 20) * ampPx;
+  ctx.strokeStyle = withAlpha(SCOPE.trace, 0.45);
+  ctx.lineWidth = 1;
+  ctx.setLineDash([3, 4]);
+  ctx.beginPath();
+  ctx.moveTo(0, Math.round(edgeY) + 0.5);
+  ctx.lineTo(w, Math.round(edgeY) + 0.5);
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Axis labels.
-  ctx.fillStyle = c.muted;
-  ctx.font = '10px ui-sans-serif, system-ui';
+  // Labels.
+  ctx.font = SCOPE.font;
+  ctx.fillStyle = SCOPE.text;
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
+  ctx.fillText('Sonar spectrum · last 3 s', 8, 13);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = SCOPE.away;
+  ctx.fillText('▌away', w - 56, 13);
+  ctx.fillStyle = SCOPE.toward;
+  ctx.fillText('▌toward', w - 8, 13);
+  ctx.fillStyle = SCOPE.text;
+  ctx.fillText('−20 dB', w - 8, edgeY - 3);
+
   ctx.textBaseline = 'bottom';
   const span = Math.round(scope.center * scope.hzPerBin);
   ctx.textAlign = 'left';
-  ctx.fillText(`−${span} Hz`, 2, h);
+  ctx.fillText(`−${span} Hz`, 8, h - 2);
   ctx.textAlign = 'center';
-  ctx.fillText(`${(scope.toneHz / 1000).toFixed(2)} kHz`, x(scope.center) + bw / 2, h);
+  ctx.fillStyle = SCOPE.bright;
+  ctx.fillText(`${(scope.toneHz / 1000).toFixed(2)} kHz`, fx(scope.center), h - 2);
+  ctx.fillStyle = SCOPE.text;
   ctx.textAlign = 'right';
-  ctx.fillText(`+${span} Hz`, w - 2, h);
+  ctx.fillText(`+${span} Hz`, w - 8, h - 2);
 }
 
 /** Live, local-only view: sonar tone spread and a scrolling velocity trace. */
@@ -141,9 +189,11 @@ export function SensorScope({
   echo,
 }: SensorScopeProps) {
   const spectrumRef = useRef<HTMLCanvasElement | null>(null);
+  const ridgeRef = useRef<number[][]>([]);
 
   useEffect(() => {
-    if (scope && spectrumRef.current) drawSpectrum(spectrumRef.current, scope);
+    if (scope && spectrumRef.current)
+      drawSpectrum(spectrumRef.current, scope, ridgeRef.current);
   }, [scope]);
 
   if (!frame) return null;
@@ -167,12 +217,14 @@ export function SensorScope({
       <CardContent className='flex flex-col gap-3'>
         {sonar && (
           <>
-            <canvas
-              ref={spectrumRef}
-              className='h-48 w-full'
-              role='img'
-              aria-label='Sonar spectrum around the tone'
-            />
+            <ScopeScreen className='h-56 w-full'>
+              <canvas
+                ref={spectrumRef}
+                className='block size-full'
+                role='img'
+                aria-label='Sonar spectrum around the tone'
+              />
+            </ScopeScreen>
             <Text variant='label' size='sm'>
               {noisy
                 ? 'Noise, ignored (clap, talk or a knock)'
@@ -199,6 +251,7 @@ export function SensorScope({
             noise: (f.noise ?? 0) > 0,
           }))}
           markers={alertTimes.map((t) => ({ t, label: 'ALERT' }))}
+          variant='scope'
         />
       </CardContent>
     </Card>
