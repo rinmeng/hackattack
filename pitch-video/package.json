@@ -33,7 +33,8 @@
     "upgrade": "remotion upgrade",
     "lint": "eslint src && tsc",
     "audio": "node --env-file=.env scripts/generate-audio.mts",
-    "music": "node scripts/make-music.mts"
+    "music": "node scripts/make-music.mts",
+    "sfx": "node scripts/make-sfx.mts"
   },
   "allowScripts": {
     "esbuild": false

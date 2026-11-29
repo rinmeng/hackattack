@@ -1,4 +1,5 @@
 import { Easing, Interactive, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { Backdrop, Shockwave } from "../components/Fx";
 import { SonarRings } from "../components/SonarRings";
 
 const HowItWorksInner = () => {
@@ -7,6 +8,7 @@ const HowItWorksInner = () => {
 
   return (
     <>
+      <Backdrop />
       {/* Left: a phone sending out sonar rings, with a person walking into range. */}
       <div
         style={{
@@ -21,6 +23,7 @@ const HowItWorksInner = () => {
         }}
       >
         <SonarRings size={800} />
+        <Shockwave at={6.4} size={760} color="#fbbf24" />
         <svg width={110} height={180} viewBox="0 0 110 180" style={{ position: "relative" }}>
           <rect x="4" y="4" width="102" height="172" rx="20" fill="#09090b" stroke="#fafafa" strokeWidth="6" />
           <rect x="40" y="16" width="30" height="6" rx="3" fill="#52525b" />
@@ -61,10 +64,10 @@ const HowItWorksInner = () => {
               extrapolateLeft: "clamp",
               extrapolateRight: "clamp",
             }),
-            scale: interpolate(frame, [6.4 * fps, 7 * fps], [0.8, 1], {
+            scale: interpolate(frame, [6.4 * fps, 6.75 * fps], [0.3, 1], {
               extrapolateLeft: "clamp",
               extrapolateRight: "clamp",
-              easing: Easing.spring({ damping: 12 }),
+              easing: Easing.bezier(0.34, 1.56, 0.64, 1),
               output: "perceptual-scale",
             }),
           }}
@@ -132,10 +135,10 @@ const HowItWorksInner = () => {
               extrapolateLeft: "clamp",
               extrapolateRight: "clamp",
             }),
-            translate: interpolate(frame, [0.6 * fps, 1.2 * fps], ["30px 0px", "0px 0px"], {
+            translate: interpolate(frame, [0.6 * fps, 1.2 * fps], ["120px 0px", "0px 0px"], {
               extrapolateLeft: "clamp",
               extrapolateRight: "clamp",
-              easing: Easing.bezier(0.16, 1, 0.3, 1),
+              easing: Easing.bezier(0.34, 1.56, 0.64, 1),
             }),
           }}
         >
@@ -153,10 +156,10 @@ const HowItWorksInner = () => {
               extrapolateLeft: "clamp",
               extrapolateRight: "clamp",
             }),
-            translate: interpolate(frame, [4.9 * fps, 5.5 * fps], ["30px 0px", "0px 0px"], {
+            translate: interpolate(frame, [4.9 * fps, 5.5 * fps], ["120px 0px", "0px 0px"], {
               extrapolateLeft: "clamp",
               extrapolateRight: "clamp",
-              easing: Easing.bezier(0.16, 1, 0.3, 1),
+              easing: Easing.bezier(0.34, 1.56, 0.64, 1),
             }),
           }}
         >
@@ -174,10 +177,10 @@ const HowItWorksInner = () => {
               extrapolateLeft: "clamp",
               extrapolateRight: "clamp",
             }),
-            translate: interpolate(frame, [8.8 * fps, 9.4 * fps], ["30px 0px", "0px 0px"], {
+            translate: interpolate(frame, [8.8 * fps, 9.4 * fps], ["120px 0px", "0px 0px"], {
               extrapolateLeft: "clamp",
               extrapolateRight: "clamp",
-              easing: Easing.bezier(0.16, 1, 0.3, 1),
+              easing: Easing.bezier(0.34, 1.56, 0.64, 1),
             }),
           }}
         >

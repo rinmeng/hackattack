@@ -1,26 +1,37 @@
 import { Easing, Interactive, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { Backdrop, Shockwave } from "../components/Fx";
 import { Logo } from "../components/Logo";
+import { PopText } from "../components/PopText";
 
+// Opens on the flash cut and impact from PitchVideo.tsx: the logo punches in with a shockwave.
 const RevealInner = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
   return (
     <>
-      <Interactive.Div
-        name="Logo"
-        style={{
-          marginBottom: 48,
-          scale: interpolate(frame, [0, 0.8 * fps], [0.7, 1], {
-            extrapolateLeft: "clamp",
-            extrapolateRight: "clamp",
-            easing: Easing.spring({ damping: 200 }),
-            output: "perceptual-scale",
-          }),
-        }}
-      >
-        <Logo size={220} />
-      </Interactive.Div>
+      <Backdrop glow="rgba(250,250,250,0.12)" />
+      <div style={{ position: "relative", display: "flex", justifyContent: "center", alignItems: "center", marginBottom: 48 }}>
+        <Shockwave at={0.05} size={1500} />
+        <Interactive.Div
+          name="Logo"
+          style={{
+            scale: interpolate(frame, [0, 0.4 * fps], [0.2, 1], {
+              extrapolateLeft: "clamp",
+              extrapolateRight: "clamp",
+              easing: Easing.bezier(0.34, 1.56, 0.64, 1),
+              output: "perceptual-scale",
+            }),
+            rotate: interpolate(frame, [0, 0.4 * fps], ["-20deg", "0deg"], {
+              extrapolateLeft: "clamp",
+              extrapolateRight: "clamp",
+              easing: Easing.bezier(0.34, 1.56, 0.64, 1),
+            }),
+          }}
+        >
+          <Logo size={220} />
+        </Interactive.Div>
+      </div>
       <Interactive.Div
         name="Wordmark"
         style={{
@@ -30,18 +41,9 @@ const RevealInner = () => {
           color: "#fafafa",
           letterSpacing: "-0.03em",
           lineHeight: 1,
-          opacity: interpolate(frame, [0.6 * fps, 1.2 * fps], [0, 1], {
-            extrapolateLeft: "clamp",
-            extrapolateRight: "clamp",
-          }),
-          translate: interpolate(frame, [0.6 * fps, 1.4 * fps], ["0px 40px", "0px 0px"], {
-            extrapolateLeft: "clamp",
-            extrapolateRight: "clamp",
-            easing: Easing.bezier(0.16, 1, 0.3, 1),
-          }),
         }}
       >
-        Ultrasense
+        <PopText text="Ultrasense" by="letter" start={0.35} stagger={0.04} />
       </Interactive.Div>
       <Interactive.Div
         name="Tagline"
@@ -51,13 +53,9 @@ const RevealInner = () => {
           fontSize: 60,
           color: "#d4d4d8",
           marginTop: 40,
-          opacity: interpolate(frame, [2 * fps, 2.6 * fps], [0, 1], {
-            extrapolateLeft: "clamp",
-            extrapolateRight: "clamp",
-          }),
         }}
       >
-        Your old phone is now a sonar.
+        <PopText text="Your old phone is now a sonar." start={2} stagger={0.07} />
       </Interactive.Div>
       <Interactive.Div
         name="Category label"
@@ -66,11 +64,15 @@ const RevealInner = () => {
           fontWeight: 500,
           fontSize: 30,
           color: "#71717a",
-          letterSpacing: "0.18em",
           marginTop: 36,
           opacity: interpolate(frame, [3.2 * fps, 3.8 * fps], [0, 1], {
             extrapolateLeft: "clamp",
             extrapolateRight: "clamp",
+          }),
+          letterSpacing: interpolate(frame, [3.2 * fps, 4 * fps], ["0.6em", "0.18em"], {
+            extrapolateLeft: "clamp",
+            extrapolateRight: "clamp",
+            easing: Easing.bezier(0.16, 1, 0.3, 1),
           }),
         }}
       >

@@ -1,97 +1,79 @@
 // Synthesizes the background music locally (ElevenLabs' music API needs a paid plan):
-// a slow ambient chord pad with a soft sonar "ping" every two seconds.
+// an ambient chord pad with a soft sonar ping, and a beat that drops in when the logo is revealed.
 //
 //   pnpm music [seconds]   # default 44, writes public/audio/music.mp3
 //
-// The audio is computed here in plain Node and written as a WAV, then encoded to MP3 with
-// the ffmpeg that ships with Remotion (which has encoders but no synth filters).
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+// The tempo is chosen so beats line up with the video: the beat starts on beat 16 (9.33 s, the
+// Reveal scene) and stops on beat 64 (37.33 s, just before the Outro's hit). If scene lengths in
+// src/PitchVideo.tsx change, update BEAT_START and BEAT_END.
 import { fileURLToPath } from "node:url";
+import { makeFilter, makeRandom, RATE, reverb, saveMp3 } from "./lib/audio.mts";
 
 const seconds = Number(process.argv[2] ?? 44);
 const out = fileURLToPath(new URL("../public/audio/music.mp3", import.meta.url));
-const RATE = 44100;
 const length = Math.round(seconds * RATE);
 
-// Am7 → Fmaj7 → Cmaj7 → G6, four seconds each, looping.
+const BEAT = 7 / 12; // seconds per beat (≈103 BPM), 17.5 video frames
+const BEAT_START = 16; // Reveal
+const BEAT_END = 64; // Outro
+const HATS_START = 24;
+
+// Am7 → Fmaj7 → Cmaj7 → G6, two bars (8 beats) each, looping.
 const CHORDS = [
   [110.0, 164.81, 196.0, 261.63],
   [87.31, 130.81, 164.81, 220.0],
   [130.81, 196.0, 246.94, 329.63],
   [98.0, 146.83, 246.94, 329.63],
 ];
-const CHORD_SECONDS = 4;
+const CHORD_SECONDS = 8 * BEAT;
 
-const dry = new Float32Array(length);
+const rnd = makeRandom(11);
+const hatFilter = makeFilter("highpass", 0.8);
+const bassFilter = makeFilter("lowpass", 0.9);
+const pad = new Float32Array(length);
+const drums = new Float32Array(length);
+
 for (let i = 0; i < length; i++) {
   const t = i / RATE;
+  const beat = t / BEAT;
+  const sinceBeat = (beat % 1) * BEAT;
+  const inGroove = beat >= BEAT_START && beat < BEAT_END;
+
+  // Pad: each chord swells in and out; two slightly detuned sines per note.
   const chord = CHORDS[Math.floor(t / CHORD_SECONDS) % CHORDS.length];
-  // Each chord swells in and out, so chord changes happen near silence.
-  const swell = Math.sin((Math.PI * (t % CHORD_SECONDS)) / CHORD_SECONDS) ** 0.5;
-  let pad = 0;
-  for (const f of chord) {
-    // Two slightly detuned sines per note give a warm, chorused tone.
-    pad += Math.sin(2 * Math.PI * f * t) + 0.6 * Math.sin(2 * Math.PI * f * 1.004 * t);
-  }
-  // Sonar ping: a short decaying 1.76 kHz tone every 2 s, starting at 0.5 s.
-  const sincePing = (t + 1.5) % 2;
-  const ping = Math.sin(2 * Math.PI * 1760 * t) * Math.exp(-9 * sincePing);
-  dry[i] = 0.07 * swell * pad + 0.06 * ping;
+  const swell = Math.sin((Math.PI * (t % CHORD_SECONDS)) / CHORD_SECONDS) ** 0.4;
+  let p = 0;
+  for (const f of chord) p += Math.sin(2 * Math.PI * f * t) + 0.6 * Math.sin(2 * Math.PI * f * 1.004 * t);
+  // While the beat plays, the pad dips on every kick so the groove "pumps".
+  const pump = inGroove ? 0.55 + 0.45 * Math.min(1, sinceBeat / 0.25) : 1;
+  // Sonar ping every 2 beats.
+  const sincePing = ((beat + 1) % 2) * BEAT;
+  const ping = Math.sin(2 * Math.PI * 1760 * t) * Math.exp(-sincePing / 0.12);
+  pad[i] = 0.07 * swell * pump * p + 0.05 * ping;
+
+  if (!inGroove) continue;
+  // Kick on every beat.
+  const kickPitch = 45 + 110 * Math.exp(-sinceBeat / 0.035);
+  const kick = Math.sin(2 * Math.PI * kickPitch * sinceBeat) * Math.exp(-sinceBeat / 0.16);
+  // Bass: the chord's root, one octave down, plucked on each beat.
+  const bass = bassFilter(Math.sign(Math.sin(Math.PI * chord[0] * t)), 260) * Math.exp(-sinceBeat / 0.22);
+  // Hi-hat on the off-beats.
+  const sinceHat = ((beat + 0.5) % 1) * BEAT;
+  const hat = beat >= HATS_START ? hatFilter(rnd() * 2 - 1, 7000) * Math.exp(-sinceHat / 0.025) : 0;
+  drums[i] = 0.55 * kick + 0.22 * bass + 0.16 * hat;
 }
 
-// Simple stereo reverb: a few feedback delays per side blur the swells into each other.
-const reverb = (delaysMs: number[]) => {
-  const wet = new Float32Array(length);
-  for (const ms of delaysMs) {
-    const d = Math.round((ms / 1000) * RATE);
-    const line = new Float32Array(length);
-    for (let i = 0; i < length; i++) line[i] = dry[i] + (i >= d ? 0.6 * line[i - d] : 0);
-    for (let i = 0; i < length; i++) wet[i] += line[i] / delaysMs.length;
-  }
-  return wet;
-};
-const channels = [reverb([113, 167, 241]), reverb([127, 181, 263])].map((wet) =>
-  wet.map((w, i) => 0.55 * dry[i] + 0.45 * w),
-);
-
-// Fade in over 2 s and out over the last 3 s, then normalize to a -3 dB peak.
-const peak = Math.max(...channels.map((c) => c.reduce((m, s) => Math.max(m, Math.abs(s)), 0)));
-const gain = 10 ** (-3 / 20) / peak;
-const pcm = Buffer.alloc(length * 4);
-for (let i = 0; i < length; i++) {
-  const t = i / RATE;
-  const fade = Math.min(1, t / 2, (seconds - t) / 3);
-  channels.forEach((c, ch) => pcm.writeInt16LE(Math.round(c[i] * gain * fade * 32767), i * 4 + ch * 2));
-}
-
-// 16-bit stereo WAV header.
-const header = Buffer.alloc(44);
-header.write("RIFF", 0);
-header.writeUInt32LE(36 + pcm.length, 4);
-header.write("WAVEfmt ", 8);
-header.writeUInt32LE(16, 16);
-header.writeUInt16LE(1, 20);
-header.writeUInt16LE(2, 22);
-header.writeUInt32LE(RATE, 24);
-header.writeUInt32LE(RATE * 4, 28);
-header.writeUInt16LE(4, 32);
-header.writeUInt16LE(16, 34);
-header.write("data", 36);
-header.writeUInt32LE(pcm.length, 40);
-
-const dir = mkdtempSync(join(tmpdir(), "pitch-music-"));
-const wav = join(dir, "music.wav");
-writeFileSync(wav, Buffer.concat([header, pcm]));
-try {
-  execFileSync(
-    "pnpm",
-    ["exec", "remotion", "ffmpeg", "-v", "error", "-y", "-i", wav, "-c:a", "libmp3lame", "-b:a", "192k", out],
-    { stdio: "inherit" },
-  );
-} finally {
-  rmSync(dir, { recursive: true, force: true });
-}
+// Reverb on the pad only, so the drums stay tight. Fade in over 2 s and out over 3 s.
+const channels = [
+  [113, 167, 241],
+  [127, 181, 263],
+].map((delays) => {
+  const wet = reverb(pad, delays);
+  return pad.map((s, i) => {
+    const t = i / RATE;
+    const fade = Math.min(1, t / 2, (seconds - t) / 3);
+    return fade * (0.55 * s + 0.45 * wet[i] + drums[i]);
+  });
+});
+saveMp3(channels, out, -2);
 console.log(`music: ${out}`);

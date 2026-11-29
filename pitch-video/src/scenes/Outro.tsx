@@ -1,14 +1,31 @@
 import { Easing, Interactive, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { Backdrop, Shockwave } from "../components/Fx";
 import { Logo } from "../components/Logo";
+import { PopText } from "../components/PopText";
 
+// Opens on the flash cut and impact from PitchVideo.tsx.
 const OutroInner = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
   return (
     <>
-      <div style={{ display: "flex", alignItems: "center", gap: 40 }}>
-        <Logo size={150} />
+      <Backdrop glow="rgba(250,250,250,0.12)" />
+      <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 40 }}>
+        <Shockwave at={0.05} size={1700} style={{ left: "50%", top: "50%", translate: "-50% -50%" }} />
+        <Interactive.Div
+          name="Logo"
+          style={{
+            scale: interpolate(frame, [0, 0.4 * fps], [0.2, 1], {
+              extrapolateLeft: "clamp",
+              extrapolateRight: "clamp",
+              easing: Easing.bezier(0.34, 1.56, 0.64, 1),
+              output: "perceptual-scale",
+            }),
+          }}
+        >
+          <Logo size={150} />
+        </Interactive.Div>
         <Interactive.Div
           name="Wordmark"
           style={{
@@ -17,18 +34,9 @@ const OutroInner = () => {
             fontSize: 140,
             color: "#fafafa",
             letterSpacing: "-0.03em",
-            opacity: interpolate(frame, [0.3 * fps, 0.9 * fps], [0, 1], {
-              extrapolateLeft: "clamp",
-              extrapolateRight: "clamp",
-            }),
-            translate: interpolate(frame, [0.3 * fps, 1.1 * fps], ["-30px 0px", "0px 0px"], {
-              extrapolateLeft: "clamp",
-              extrapolateRight: "clamp",
-              easing: Easing.bezier(0.16, 1, 0.3, 1),
-            }),
           }}
         >
-          Ultrasense
+          <PopText text="Ultrasense" by="letter" start={0.2} stagger={0.035} />
         </Interactive.Div>
       </div>
       <Interactive.Div
@@ -39,13 +47,9 @@ const OutroInner = () => {
           fontSize: 64,
           color: "#fafafa",
           marginTop: 64,
-          opacity: interpolate(frame, [1.2 * fps, 1.8 * fps], [0, 1], {
-            extrapolateLeft: "clamp",
-            extrapolateRight: "clamp",
-          }),
         }}
       >
-        Give the phone in your drawer a new job.
+        <PopText text="Give the phone in your drawer a new job." start={1.2} stagger={0.06} />
       </Interactive.Div>
       <Interactive.Div
         name="How to start"
@@ -55,7 +59,7 @@ const OutroInner = () => {
           fontSize: 36,
           color: "#71717a",
           marginTop: 32,
-          opacity: interpolate(frame, [2 * fps, 2.6 * fps], [0, 1], {
+          opacity: interpolate(frame, [2.4 * fps, 3 * fps], [0, 1], {
             extrapolateLeft: "clamp",
             extrapolateRight: "clamp",
           }),

@@ -1,6 +1,10 @@
+import type { ReactNode } from "react";
 import { Easing, Interactive, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { Backdrop, CountUp } from "../components/Fx";
+import { PopText } from "../components/PopText";
 
-const Stat = ({ value, label, delay }: { readonly value: string; readonly label: string; readonly delay: number }) => {
+// Each tile pops in on its spoken phrase (pop sounds in PitchVideo.tsx), and its number counts.
+const Stat = ({ value, label, delay }: { readonly value: ReactNode; readonly label: string; readonly delay: number }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const start = delay * fps;
@@ -16,15 +20,20 @@ const Stat = ({ value, label, delay }: { readonly value: string; readonly label:
         display: "flex",
         flexDirection: "column",
         gap: 16,
-        opacity: interpolate(frame, [start, start + 0.5 * fps], [0, 1], {
+        opacity: interpolate(frame, [start, start + 0.15 * fps], [0, 1], {
           extrapolateLeft: "clamp",
           extrapolateRight: "clamp",
         }),
-        translate: interpolate(frame, [start, start + 0.7 * fps], ["0px 50px", "0px 0px"], {
+        scale: `${interpolate(frame, [start, start + 0.4 * fps], [0.4, 1], {
           extrapolateLeft: "clamp",
           extrapolateRight: "clamp",
-          easing: Easing.bezier(0.16, 1, 0.3, 1),
-        }),
+          easing: Easing.bezier(0.34, 1.56, 0.64, 1),
+        })}`,
+        rotate: `${interpolate(frame, [start, start + 0.4 * fps], [-8, 0], {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+          easing: Easing.bezier(0.34, 1.56, 0.64, 1),
+        })}deg`,
       }}
     >
       <div style={{ fontFamily: "Merriweather", fontWeight: 900, fontSize: 120, color: "#fafafa", lineHeight: 1 }}>
@@ -38,11 +47,9 @@ const Stat = ({ value, label, delay }: { readonly value: string; readonly label:
 };
 
 const PrivacyInner = () => {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-
   return (
     <>
+      <Backdrop />
       <Interactive.Div
         name="Headline"
         style={{
@@ -52,19 +59,15 @@ const PrivacyInner = () => {
           color: "#fafafa",
           letterSpacing: "-0.02em",
           marginBottom: 80,
-          opacity: interpolate(frame, [0, 0.6 * fps], [0, 1], {
-            extrapolateLeft: "clamp",
-            extrapolateRight: "clamp",
-          }),
         }}
       >
-        Private by design.
+        <PopText text="Private by design." start={0} stagger={0.08} />
       </Interactive.Div>
       <div style={{ display: "flex", gap: 32, width: 1680 }}>
-        <Stat value="0" label="cameras" delay={0.4} />
-        <Stat value="0" label="seconds of audio recorded" delay={1.5} />
-        <Stat value="100%" label="on your local network" delay={2.9} />
-        <Stat value="$0" label="of new hardware" delay={4.2} />
+        <Stat value={<CountUp from={12} to={0} start={0.4} />} label="cameras" delay={0.4} />
+        <Stat value={<CountUp from={60} to={0} start={1.5} />} label="seconds of audio recorded" delay={1.5} />
+        <Stat value={<CountUp from={0} to={100} start={2.9} suffix="%" />} label="on your local network" delay={2.9} />
+        <Stat value={<CountUp from={499} to={0} start={4.2} prefix="$" />} label="of new hardware" delay={4.2} />
       </div>
     </>
   );

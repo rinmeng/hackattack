@@ -20,8 +20,12 @@ The voiceover and music are committed in `public/audio/`, so rendering needs no 
   `.env`; to get one, run `pnpm dlx @elevenlabs/cli@latest onboard init` in this folder.
   If a line gets longer, lengthen its scene in `src/PitchVideo.tsx` and `src/Root.tsx`.
 - **Music** (`music.mp3`): synthesized locally by `pnpm music [seconds]`, so there's
-  nothing to license. `pnpm audio music` generates it with ElevenLabs instead, which
-  needs a paid ElevenLabs plan.
+  nothing to license. Its beat is timed to the scenes (see the top of
+  `scripts/make-music.mts`). `pnpm audio music` generates music with ElevenLabs instead,
+  which needs a paid ElevenLabs plan.
+- **Sound effects** (`sfx/*.mp3`: whoosh, impact, riser, ping, pops, click, chime,
+  glitch): synthesized locally by `pnpm sfx`. Where each one plays is in
+  `src/PitchVideo.tsx`.
 
 ## License
 
