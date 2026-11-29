@@ -3,6 +3,7 @@
 The deck is the `/pitch` page of the app. Open it on the presenting laptop, press **F** for
 fullscreen, and **N** on a second screen (or a quick peek) for presenter notes with a timer.
 The timer starts on your first click. Clickers work too: they send PageDown and PageUp.
+This script is also a page in the app, at `/script`, for rehearsing on your phone.
 
 | Key          | Does                                       |
 | ------------ | ------------------------------------------ |
