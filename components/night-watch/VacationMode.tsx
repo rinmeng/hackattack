@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import { format } from 'date-fns';
 import { PhoneCall, Plane } from 'lucide-react';
 
 import { Text } from '@/components/Text';
@@ -46,14 +47,14 @@ export function VacationMode() {
         </Text>
         <Text variant='muted' size='xs'>
           {on && vacation?.since
-            ? `On since ${new Date(vacation.since).toLocaleString()}. Any motion calls your phone.`
+            ? `On since ${format(vacation.since, 'MMM d, h:mm a')}. Any motion calls your phone.`
             : 'Expect nobody home: any motion calls your phone instead of asking.'}
           {vacation &&
             !vacation.callsConfigured &&
             ` Calls are off until ${vacation.missingEnv.join(', ')} ${vacation.missingEnv.length > 1 ? 'are' : 'is'} set in .env.local.`}
           {last &&
             vacation?.callsConfigured &&
-            ` Last call ${new Date(last.at).toLocaleTimeString()}: ${
+            ` Last call ${format(last.at, 'h:mm:ss a')}: ${
               last.ok ? 'placed' : `failed: ${last.error}`
             }.`}
         </Text>
