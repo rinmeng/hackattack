@@ -21,8 +21,8 @@ export function isAlfredVoiceConfigured(): boolean {
   return Boolean(process.env.HF_TOKEN?.trim());
 }
 
-export function openingPrompt(room: string, reason: string): string {
-  return `Hi, this is Night Watch. Vacation mode is on and we detected ${reason} in the ${room}. First — are you safe right now?`;
+export function openingPrompt(room: string): string {
+  return `Hi, this is Night Watch. There's a trip in the ${room}. Are you safe?`;
 }
 
 function optionsPrompt(room: string): string {
