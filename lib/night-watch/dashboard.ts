@@ -6,6 +6,7 @@ import type {
   NwDeviceLive,
   NwEventRow,
   NwStorageMode,
+  NwVacationStatus,
 } from '@/lib/types';
 
 import { isIngestTokenConfigured } from './auth';
@@ -13,10 +14,12 @@ import { DASHBOARD_DAYS } from './constants';
 import { loadDevicesLive } from './live';
 import { getStore } from './store';
 import { toIso } from './time';
+import { vacationStatus } from './vacation';
 
 export interface DashboardData {
   storage: NwStorageMode;
   tokenConfigured: boolean;
+  vacation: NwVacationStatus;
   generatedAt: number;
   devices: NwDeviceLive[];
   events: NwEventRow[];
@@ -56,6 +59,7 @@ export async function loadDashboard(): Promise<DashboardData> {
   return {
     storage: store.mode,
     tokenConfigured: isIngestTokenConfigured(),
+    vacation: vacationStatus(),
     generatedAt: now,
     devices,
     events,

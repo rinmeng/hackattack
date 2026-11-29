@@ -8,7 +8,7 @@ import {
   ONLINE_TIMEOUT_MS,
   Z_THRESHOLD,
 } from './constants';
-import { liveStatus } from './relay';
+import { isArmed, liveStatus } from './relay';
 import { parseCapabilities, parseHealth } from './schema';
 import type { NightWatchStore } from './store';
 
@@ -50,6 +50,7 @@ export async function loadDevicesLive(store: NightWatchStore): Promise<NwDeviceL
         recent,
         online,
         active,
+        armed: isArmed(device.id),
       };
     })
   );

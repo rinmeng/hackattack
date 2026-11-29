@@ -2,7 +2,9 @@
 
 import { useEffect, useRef } from 'react';
 
+import { ScopeScreen } from '@/components/night-watch/ScopeScreen';
 import { TRACE_RANGE_MPS, TRACE_WINDOW_MS } from '@/lib/night-watch/constants';
+import { scopePalette, withAlpha, type ScopeColors } from '@/lib/night-watch/scope-theme';
 
 export interface TracePoint {
   /** Epoch ms. */
@@ -44,6 +46,11 @@ interface VelocityTraceProps {
   delayMs?: number;
   /** What the top strip marks (default: moving, in the motion colour). */
   strip?: { label: string; tone: 'moving' | 'alert' };
+  /**
+   * 'scope' draws an oscilloscope look (glowing trace, sweep, monospace labels) for a
+   * dark `ScopeScreen`; 'plain' (default) follows the page theme.
+   */
+  variant?: 'plain' | 'scope';
   className?: string;
 }
 
@@ -67,10 +74,25 @@ interface Palette {
   moving: string;
   alert: string;
   font: string;
+  /** Set for the 'scope' variant. */
+  scope: ScopeColors | null;
 }
 
 /** Theme colours, read when drawing (never during render). */
-function palette(el: HTMLElement): Palette {
+function palette(el: HTMLElement, variant: 'plain' | 'scope'): Palette {
+  if (variant === 'scope') {
+    const s = scopePalette(el);
+    return {
+      fg: s.strong,
+      muted: s.text,
+      border: s.grid,
+      line: s.trace,
+      moving: s.trace,
+      alert: s.toward,
+      font: s.font,
+      scope: s,
+    };
+  }
   const css = getComputedStyle(el);
   const v = (name: string, fallback: string) =>
     css.getPropertyValue(name).trim() || fallback;
@@ -82,6 +104,7 @@ function palette(el: HTMLElement): Palette {
     moving: v('--chart-2', '#3b82f6'),
     alert: v('--destructive', '#ef4444'),
     font: `11px ${css.fontFamily || 'ui-sans-serif, system-ui, sans-serif'}`,
+    scope: null,
   };
 }
 
@@ -182,6 +205,24 @@ function draw(
   for (let s = 0; s <= seconds; s += step) {
     const px = PAD.left + (1 - s / seconds) * plotW;
     ctx.fillText(s === 0 ? 'now' : `-${s}s`, px, PAD.top + plotH + 5);
+    if (c.scope) {
+      ctx.strokeStyle = c.border;
+      ctx.beginPath();
+      ctx.moveTo(crisp(px), PAD.top);
+      ctx.lineTo(crisp(px), PAD.top + plotH);
+      ctx.stroke();
+    }
+  }
+  if (c.scope) {
+    // Fine dot grid between the major lines.
+    ctx.fillStyle = c.border;
+    const dx = plotW / (seconds * 2);
+    const dy = plotH / 8;
+    for (let gx = PAD.left; gx <= PAD.left + plotW + 0.5; gx += dx) {
+      for (let gy = PAD.top; gy <= PAD.top + plotH + 0.5; gy += dy) {
+        ctx.fillRect(Math.round(gx), Math.round(gy), 1, 1);
+      }
+    }
   }
 
   // Title and legend.
@@ -276,10 +317,21 @@ function draw(
   fill.lineTo(pts[pts.length - 1].x, base);
   fill.lineTo(pts[0].x, base);
   fill.closePath();
-  ctx.fillStyle = c.line;
-  ctx.globalAlpha = 0.08;
-  ctx.fill(fill);
-  ctx.globalAlpha = 1;
+  if (c.scope) {
+    // Fade the fill from the curve's extremes to the baseline.
+    const g = ctx.createLinearGradient(0, PAD.top, 0, PAD.top + plotH);
+    const mid = (base - PAD.top) / plotH;
+    g.addColorStop(0, withAlpha(c.scope.trace, 0.2));
+    g.addColorStop(Math.max(0, Math.min(1, mid)), withAlpha(c.scope.trace, 0));
+    g.addColorStop(1, withAlpha(c.scope.trace, kind === 'velocity' ? 0.2 : 0));
+    ctx.fillStyle = g;
+    ctx.fill(fill);
+  } else {
+    ctx.fillStyle = c.line;
+    ctx.globalAlpha = 0.08;
+    ctx.fill(fill);
+    ctx.globalAlpha = 1;
+  }
 
   ctx.strokeStyle = c.line;
   ctx.lineWidth = 2;
@@ -296,6 +348,38 @@ function draw(
     ctx.fill();
   }
   ctx.restore();
+
+  // Newest point already on screen (the very newest can sit just past the edge).
+  let shown = pts.length - 1;
+  while (shown > 0 && pts[shown].x > PAD.left + plotW) shown--;
+  if (c.scope && pts[shown].x >= PAD.left) {
+    // Value pill over the newest point, like a callout on an elevation chart.
+    const pt = pts[shown];
+    const v = values[shown];
+    const label =
+      kind === 'velocity'
+        ? `${v > 0 ? '+' : ''}${v.toFixed(2)} m/s`
+        : `${Math.round(v)} dB`;
+    ctx.font = `600 ${c.font}`;
+    const tw = ctx.measureText(label).width;
+    const pw = tw + 12;
+    const ph = 16;
+    const px = Math.min(pt.x - pw / 2, PAD.left + plotW - pw);
+    const above = pt.y - ph - 10 >= PAD.top;
+    const py = above ? pt.y - ph - 10 : pt.y + 10;
+    ctx.fillStyle = c.scope.bg;
+    ctx.strokeStyle = c.border;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(px, py, pw, ph, ph / 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = c.fg;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, px + pw / 2, py + ph / 2 + 0.5);
+    ctx.font = c.font;
+  }
 }
 
 /**
@@ -341,7 +425,7 @@ export function VelocityTrace(props: VelocityTraceProps) {
       if (canvas && (c || paused)) {
         // Re-read theme colours twice a second (cheap, and follows light/dark changes).
         if (!colors || time - colorsAt > 500) {
-          colors = palette(canvas);
+          colors = palette(canvas, latest.current.variant ?? 'plain');
           colorsAt = time;
         }
         const props = latest.current;
@@ -360,7 +444,7 @@ export function VelocityTrace(props: VelocityTraceProps) {
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  return (
+  const canvas = (
     <canvas
       ref={ref}
       role='img'
@@ -369,7 +453,11 @@ export function VelocityTrace(props: VelocityTraceProps) {
           ? 'Doppler velocity over time, with alert spans'
           : 'Sound level over time, with alert spans'
       }
-      className={props.className ?? 'h-52 w-full'}
+      className={
+        props.variant === 'scope' ? 'block size-full' : (props.className ?? 'h-52 w-full')
+      }
     />
   );
+  if (props.variant !== 'scope') return canvas;
+  return <ScopeScreen className={props.className ?? 'h-52 w-full'}>{canvas}</ScopeScreen>;
 }

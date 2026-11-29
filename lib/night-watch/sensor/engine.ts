@@ -161,7 +161,14 @@ export class SensorEngine {
     this.onState(this.state);
   }
 
-  async start(config: SensorConfig): Promise<void> {
+  /** False when the page lent us its AudioContext: leave it open on stop. */
+  private ownsCtx = true;
+
+  /**
+   * Starts sensing. Pass the page's AudioContext (created from a tap, see
+   * `SensorClient`) to start without a new tap, e.g. when the main brain says start.
+   */
+  async start(config: SensorConfig, audio?: AudioContext): Promise<void> {
     this.config = config;
     this.stopped = false;
     this.startedAt = Date.now();
@@ -175,9 +182,17 @@ export class SensorEngine {
           'Microphone access needs HTTPS (or localhost). Open this page over https://.'
         );
       }
-      // Must be created from the Start click so the browser lets audio run.
-      this.ctx = new AudioContext();
-      await this.ctx.resume();
+      // Must be created from a tap so the browser lets audio run; a context made
+      // earlier from a tap (Arm, or a previous Start) works without a new one.
+      this.ownsCtx = !audio;
+      this.ctx = audio ?? new AudioContext();
+      // resume() can wait forever when the browser wants a tap, so don't wait long.
+      await Promise.race([this.ctx.resume(), sleep(2000)]);
+      if (this.ctx.state !== 'running') {
+        throw new Error(
+          'The browser blocked sound until someone taps this page. Tap Start (or Arm) on this device once.'
+        );
+      }
       this.stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: false,
@@ -509,13 +524,15 @@ export class SensorEngine {
       noise,
     };
     this.frames.push(frame);
-    this.liveQueue.push({
+    const live: NwLiveFrame = {
       t: frame.t,
       rms: frame.rms,
       motion: frame.motion,
       velocity: frame.velocity ?? 0,
       noise,
-    });
+      ...(scope ? { scope } : {}),
+    };
+    this.liveQueue.push(live);
     if (this.liveQueue.length > 50) this.liveQueue.splice(0, this.liveQueue.length - 50);
 
     // Keep at most 60 s while offline.
@@ -531,13 +548,6 @@ export class SensorEngine {
           Math.ceil(drop / (POST_INTERVAL_MS / FRAME_INTERVAL_MS)),
       });
     }
-    const live: NwLiveFrame = {
-      t: frame.t,
-      rms: frame.rms,
-      motion: frame.motion,
-      velocity: frame.velocity ?? 0,
-      noise,
-    };
     const history = [...this.state.history, live].filter(
       (f) => frame.t - f.t <= TRACE_WINDOW_MS
     );
@@ -729,7 +739,7 @@ export class SensorEngine {
     this.stream = null;
     void this.wakeLock?.release().catch(() => undefined);
     this.wakeLock = null;
-    void this.ctx?.close().catch(() => undefined);
+    if (this.ownsCtx) void this.ctx?.close().catch(() => undefined);
     this.ctx = null;
     this.passive = null;
     this.sonar = null;

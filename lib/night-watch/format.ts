@@ -6,9 +6,10 @@ import type { NwDeviceLive } from '@/lib/types';
 
 /** Series colors, from the theme's chart palette (chart-1 is too faint in light mode). */
 export const SERIES_COLORS = [
+  'var(--scope-trace)',
+  'var(--scope-away)',
+  'var(--scope-toward)',
   'var(--chart-2)',
-  'var(--chart-4)',
-  'var(--primary)',
   'var(--chart-3)',
   'var(--chart-5)',
   'var(--destructive)',

@@ -158,6 +158,11 @@ html:has(.slide-deck) {
   --sidebar-ring: oklch(0.705 0.015 286.067);
   --background: oklch(1 0 0);
   --foreground: oklch(0.141 0.005 285.823);
+  /* Night Watch live plots (hex: canvas code fades them with withAlpha). */
+  --scope-trace: #8b5cf6;
+  --scope-strong: #6d28d9;
+  --scope-away: #2563eb;
+  --scope-toward: #db2777;
 }
 
 .dark {
@@ -192,6 +197,10 @@ html:has(.slide-deck) {
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.552 0.016 285.938);
+  --scope-trace: #a78bfa;
+  --scope-strong: #ddd6fe;
+  --scope-away: #60a5fa;
+  --scope-toward: #f472b6;
 }
 
 @layer base {

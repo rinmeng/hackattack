@@ -1,7 +1,7 @@
 'use client';
 
 import { Download } from 'lucide-react';
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from 'recharts';
 
 import { StatTile } from '@/components/night-watch/StatTile';
 import {
@@ -28,7 +28,7 @@ import { fmtAgo, fmtDuration } from '@/lib/night-watch/format';
 import type { NwCoverage } from '@/lib/types';
 
 const coverageConfig = {
-  coverage: { label: 'Coverage %', color: 'var(--primary)' },
+  coverage: { label: 'Coverage %', color: 'var(--scope-trace)' },
 } satisfies ChartConfig;
 
 export function HealthTab({
@@ -120,7 +120,7 @@ export function HealthTab({
         <CardContent>
           <ChartContainer config={coverageConfig} className='aspect-auto h-56 w-full'>
             <BarChart data={coverage} margin={{ left: 0, right: 8 }}>
-              <CartesianGrid vertical={false} />
+              <CartesianGrid vertical={false} strokeDasharray='3 4' />
               <XAxis dataKey='room' tickLine={false} axisLine={false} />
               <YAxis
                 domain={[0, 100]}
@@ -130,7 +130,22 @@ export function HealthTab({
                 width={44}
               />
               <ChartTooltip content={<ChartTooltipContent />} />
-              <Bar dataKey='coverage' fill='var(--color-coverage)' />
+              <Bar
+                dataKey='coverage'
+                fill='var(--color-coverage)'
+                radius={6}
+                maxBarSize={48}
+                background={{ fill: 'var(--muted)', radius: 6 }}
+              >
+                <LabelList
+                  dataKey='coverage'
+                  position='top'
+                  offset={6}
+                  className='fill-muted-foreground'
+                  fontSize={11}
+                  formatter={(v) => `${Math.round(Number(v))}%`}
+                />
+              </Bar>
             </BarChart>
           </ChartContainer>
         </CardContent>

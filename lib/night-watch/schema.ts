@@ -55,6 +55,18 @@ export const liveSchema = z.object({
         motion: finite.min(0),
         velocity: finite,
         noise: z.number().int().min(0).max(100).optional(),
+        scope: z
+          .object({
+            db: z.array(finite).max(256),
+            center: z.number().int().min(0).max(255),
+            left: z.number().int().min(0).max(255),
+            right: z.number().int().min(0).max(255),
+            calLeft: z.number().int().min(0).max(255),
+            calRight: z.number().int().min(0).max(255),
+            hzPerBin: finite.positive(),
+            toneHz: finite.positive(),
+          })
+          .optional(),
       })
     )
     .max(50),

@@ -120,6 +120,8 @@ export interface NwLiveFrame {
   velocity: number;
   /** Sonar checks dropped as noise in this frame (absent from older sensors). */
   noise?: number;
+  /** The sonar tone's spectrum this frame (sonar sensors only), for the ridgeline. */
+  scope?: NwSonarScope;
 }
 
 /** A batch of live frames from one device, as sent over /api/night-watch/live. */
@@ -139,12 +141,33 @@ export interface NwDeviceLive {
   recent: NwLivePoint[];
   online: boolean;
   active: boolean;
+  /** Its sensor page is open and armed, so the main brain can start or stop it. */
+  armed: boolean;
+}
+
+/** What the main brain can tell an armed sensor page to do. */
+export type NwSensorCommand = 'start' | 'stop';
+
+/**
+ * Vacation mode: nobody is expected home, so new motion phones the alert number
+ * (through Twilio) instead of asking "Was this you?".
+ */
+export interface NwVacationStatus {
+  on: boolean;
+  /** Epoch ms when it was turned on. */
+  since: number | null;
+  /** All the Twilio env vars are set. */
+  callsConfigured: boolean;
+  /** Twilio env vars that are still empty. */
+  missingEnv: string[];
+  lastCall: { at: number; ok: boolean; error: string | null } | null;
 }
 
 /** One Server-Sent Events message from /api/night-watch/stream. */
 export interface NwStreamMessage {
   serverTime: number;
   storage: NwStorageMode;
+  vacation: NwVacationStatus;
   devices: NwDeviceLive[];
   events: NwEventRow[];
 }
@@ -163,8 +186,8 @@ export interface NwCoverage {
 }
 
 /**
- * Live view of the sonar tone for the sensor page only (never sent). dB values for
- * SONAR_SCOPE_BINS bins either side of the tone's peak.
+ * Live view of the sonar tone: dB values for SONAR_SCOPE_BINS bins either side of the
+ * tone's peak. Relayed with live frames to the main brain view, never stored.
  */
 export interface NwSonarScope {
   db: number[];

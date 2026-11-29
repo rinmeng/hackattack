@@ -128,6 +128,10 @@ export const ONLINE_TIMEOUT_MS = 15_000;
  * simulator) fall back to ONLINE_TIMEOUT_MS.
  */
 export const LIVE_ONLINE_TIMEOUT_MS = 3_000;
+/** How often an armed sensor page checks in for start/stop commands. */
+export const STANDBY_POLL_MS = 1_000;
+/** An armed sensor that hasn't checked in for this long is no longer armed. */
+export const STANDBY_TIMEOUT_MS = 4_000;
 /** SSE push interval for device health and events. */
 export const STREAM_TICK_MS = 1_000;
 /** Live tab: seconds of stored readings streamed per device for its one-minute chart. */
@@ -140,3 +144,5 @@ export const DASHBOARD_DAYS = 14;
 export const ALERT_FRESH_MS = 10 * 60_000;
 /** A new alert toast answers "Yes, me" by itself after this long unless tapped. */
 export const AUTO_CONFIRM_S = 3;
+/** Vacation mode: after a call goes through, new events wait this long to call again. */
+export const VACATION_CALL_COOLDOWN_MS = 2 * 60_000;

@@ -186,6 +186,7 @@ export function LiveTab({ activity }: LiveTabProps) {
                     return (
                       <>
                         <VelocityTrace
+                          variant='scope'
                           kind={trace.sonar ? 'velocity' : 'level'}
                           now={trace.now}
                           paused={!d.online}
@@ -206,6 +207,7 @@ export function LiveTab({ activity }: LiveTabProps) {
                 </div>
                 <div className='col-span-2'>
                   <VelocityTrace
+                    variant='scope'
                     kind='level'
                     windowMs={LIVE_CHART_MS}
                     // Stored seconds arrive once a second, so run 1.5 s behind them.
@@ -273,7 +275,7 @@ export function LiveTab({ activity }: LiveTabProps) {
           ) : (
             <ChartContainer config={config} className='aspect-auto h-72 w-full'>
               <AreaChart data={activity} margin={{ left: 0, right: 8 }}>
-                <CartesianGrid vertical={false} />
+                <CartesianGrid vertical={false} strokeDasharray='3 4' />
                 <XAxis
                   dataKey='t'
                   type='number'
@@ -299,14 +301,37 @@ export function LiveTab({ activity }: LiveTabProps) {
                   }
                 />
                 <ChartLegend content={<ChartLegendContent />} />
-                {devices.map((d) => (
+                <defs>
+                  {devices.map((d, i) => (
+                    <linearGradient
+                      key={d.device.id}
+                      id={`nw-fill-${i}`}
+                      x1='0'
+                      y1='0'
+                      x2='0'
+                      y2='1'
+                    >
+                      <stop
+                        offset='0%'
+                        stopColor={`var(--color-${d.device.id})`}
+                        stopOpacity={0.3}
+                      />
+                      <stop
+                        offset='100%'
+                        stopColor={`var(--color-${d.device.id})`}
+                        stopOpacity={0}
+                      />
+                    </linearGradient>
+                  ))}
+                </defs>
+                {devices.map((d, i) => (
                   <Area
                     key={d.device.id}
                     dataKey={d.device.id}
                     type='monotone'
                     stroke={`var(--color-${d.device.id})`}
-                    fill={`var(--color-${d.device.id})`}
-                    fillOpacity={0.08}
+                    strokeWidth={2}
+                    fill={`url(#nw-fill-${i})`}
                     baseValue='dataMin'
                     connectNulls
                   />

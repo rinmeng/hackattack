@@ -8,6 +8,7 @@ import { AnomaliesTab } from '@/components/night-watch/AnomaliesTab';
 import { HealthTab } from '@/components/night-watch/HealthTab';
 import { LiveTab } from '@/components/night-watch/LiveTab';
 import { StorageBanner } from '@/components/night-watch/StorageBanner';
+import { VacationMode } from '@/components/night-watch/VacationMode';
 import { Text } from '@/components/Text';
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui';
 import { NightWatchStreamProvider } from '@/contexts/NightWatchStreamContext';
@@ -19,7 +20,8 @@ export const metadata: Metadata = {
   title: 'Dashboard',
   robots: { index: false, follow: false },
   alternates: { canonical: '/night-watch' },
-  description: 'Camera-free home sensors from old laptops and phones.',
+  description:
+    'Live motion, unusual activity and device health for every sensor in your home.',
 };
 
 const TABS = [
@@ -37,11 +39,12 @@ export default async function NightWatchPage() {
     >
       <div className='flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between'>
         <div className='flex flex-col gap-1'>
-          <Text variant='hd-lg'>Ultrasense</Text>
+          <Text variant='hd-lg'>Dashboard</Text>
           <Text variant='muted' size='sm'>
-            Old laptops and phones as camera-free sensors. Each one scans its room&apos;s
-            background noise when it starts, then asks &ldquo;Was this you?&rdquo; about
-            anything above it. Nothing leaves your network; no audio is ever recorded.
+            Every sensor in your home: live motion, anything louder or busier than its
+            room&apos;s background scan (answer &ldquo;Was this you?&rdquo; here), and
+            whether each device is healthy. Nothing leaves your network; no audio is ever
+            recorded.
           </Text>
         </div>
         <Button
@@ -60,8 +63,10 @@ export default async function NightWatchPage() {
         initialEvents={data.events}
         storage={data.storage}
         serverTime={data.generatedAt}
+        initialVacation={data.vacation}
       >
         <AlertCenter />
+        <VacationMode />
         <Tabs defaultValue='live'>
           <TabsList className='flex h-auto w-full flex-wrap justify-start'>
             {TABS.map(([value, label]) => (
