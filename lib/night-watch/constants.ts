@@ -144,3 +144,5 @@ export const DASHBOARD_DAYS = 14;
 export const ALERT_FRESH_MS = 10 * 60_000;
 /** A new alert toast answers "Yes, me" by itself after this long unless tapped. */
 export const AUTO_CONFIRM_S = 3;
+/** Vacation mode: after a call goes through, new events wait this long to call again. */
+export const VACATION_CALL_COOLDOWN_MS = 2 * 60_000;

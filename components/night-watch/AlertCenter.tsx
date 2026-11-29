@@ -34,7 +34,8 @@ const SOUND_STORAGE_KEY = 'night-watch:alert-sound';
  * alerts"), which also asks for notification permission.
  */
 export function AlertCenter() {
-  const { events, devices, serverTime, patchEvent } = useNightWatchStream();
+  const { events, devices, serverTime, patchEvent, vacation } = useNightWatchStream();
+  const away = vacation?.on ?? false;
   const { toast } = useToast();
   const [enabled, setEnabled] = useState(false);
   // Unknown until the user clicks Enable (it's read then, not during render).
@@ -139,7 +140,18 @@ export function AlertCenter() {
       if (seenRef.current.has(e.id)) continue;
       seenRef.current.add(e.id);
       if (!isUnanswered(e) || serverTime - Date.parse(e.ts) > ALERT_FRESH_MS) continue;
-      const title = `Activity in ${names.get(e.device_id) ?? e.device_id}. Was this you?`;
+      const room = names.get(e.device_id) ?? e.device_id;
+      const title = away
+        ? `Activity in ${room} during vacation mode`
+        : `Activity in ${room}. Was this you?`;
+      if (away) {
+        // Nobody is expected home: no "Yes, me" countdown. The server phones the alert
+        // number; answer it from the Anomalies tab.
+        toast.error(title, {
+          description: 'Calling your phone. Answer it in the Anomalies tab.',
+          duration: DURATIONS.TOAST_LONG,
+        });
+      }
       const show = (secondsLeft: number) =>
         toast.custom(
           () => (
@@ -153,23 +165,24 @@ export function AlertCenter() {
           { id: e.id, duration: Infinity }
         );
       let left = AUTO_CONFIRM_S;
-      show(left);
-      timersRef.current.set(
-        e.id,
-        setInterval(() => {
-          left -= 1;
-          const latest = eventsRef.current.find((x) => x.id === e.id);
-          if (latest && !isUnanswered(latest)) {
-            // Answered somewhere else (Anomalies tab, another dashboard).
-            stopCountdown(e.id);
-            toast.dismiss(e.id);
-          } else if (left <= 0) {
-            void answer(e.id, 'confirm');
-          } else {
-            show(left);
-          }
-        }, 1_000)
-      );
+      if (!away) show(left);
+      if (!away)
+        timersRef.current.set(
+          e.id,
+          setInterval(() => {
+            left -= 1;
+            const latest = eventsRef.current.find((x) => x.id === e.id);
+            if (latest && !isUnanswered(latest)) {
+              // Answered somewhere else (Anomalies tab, another dashboard).
+              stopCountdown(e.id);
+              toast.dismiss(e.id);
+            } else if (left <= 0) {
+              void answer(e.id, 'confirm');
+            } else {
+              show(left);
+            }
+          }, 1_000)
+        );
       if (enabled && permission === 'granted') {
         try {
           new Notification(title, {
@@ -192,6 +205,7 @@ export function AlertCenter() {
     answer,
     stopCountdown,
     sound,
+    away,
   ]);
 
   const enable = async () => {
