@@ -4,7 +4,7 @@ Turn old laptops and phones into camera-free home sensors, for nights and for wh
 
 - **Dashboard:** `/dashboard` (live traces, alerts, anomaly log, sensor health)
 - **Sensor:** `/sensor` (open it on the device you want to use as a sensor)
-- **Vacation mode:** motion alerts call `NIGHT_WATCH_ALERT_PHONE`. Prefer `BLAND_AI_API_KEY` (cloud, no GPU). Else `VOICE_RELAY_WS_URL` → `voice-relay/` (Twilio ConversationRelay + CPU Node, ElevenLabs TTS). Else Gather + `HF_TOKEN`. Optional GPU: `VOICE_WS_URL` → `voice-server/`. Else a static readout.
+- **Vacation mode:** motion alerts call `NIGHT_WATCH_ALERT_PHONE`. With `BLAND_AI_API_KEY`, Alfred runs a natural Bland AI safety check-in. Without it, Twilio places a static Polly readout (needs the Twilio env vars).
 - **Running a demo, phone certificates, tuning:** [docs/planning/night-watch/runbook.md](docs/planning/night-watch/runbook.md)
 
 **Stack:** Next.js 16 · React 19 · TypeScript 7 · shadcn/ui (base-lyra, on Base UI) · Supabase · Tailwind v4 · pnpm

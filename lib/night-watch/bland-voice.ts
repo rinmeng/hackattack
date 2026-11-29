@@ -5,7 +5,7 @@ import { SITE_NAME } from '@/config/site';
 /**
  * Alfred Financial Intelligence's cloud natural-voice path (Bland AI).
  * Same outbound API; task text is a home-motion alert instead of a vendor negotiation.
- * Primary no-GPU natural voice. Alternatives: voice-relay/ (ConversationRelay) or Gather+HF.
+ * Vacation alerts use Bland when BLAND_AI_API_KEY is set; otherwise static Twilio Polly.
  */
 
 export function isBlandVoiceConfigured(): boolean {

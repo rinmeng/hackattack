@@ -49,7 +49,7 @@ export function VacationMode() {
         <Text variant='muted' size='xs'>
           {on && vacation?.since
             ? `On since ${format(vacation.since, 'MMM d, h:mm a')}. Any motion calls your phone; when you pick up, ${SITE_NAME} asks if you are safe.`
-            : 'Expect nobody home: any motion calls your phone instead of asking. On pickup, Alfred runs a natural safety check-in when Bland or HF_TOKEN is set.'}
+            : 'Expect nobody home: any motion calls your phone instead of asking. On pickup, Alfred runs a natural safety check-in when Bland is set.'}
           {vacation &&
             !vacation.callsConfigured &&
             ` Calls are off until ${vacation.missingEnv.join(', ')} ${vacation.missingEnv.length > 1 ? 'are' : 'is'} set in .env.local.`}
