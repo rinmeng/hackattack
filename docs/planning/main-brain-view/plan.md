@@ -41,6 +41,20 @@ each sensor shows for itself.
 - The choice of view is saved per browser (`night-watch:view` in localStorage). The
   Sensor tab stays mounted, so a main brain can keep sensing while it watches.
 
+### Remote start and stop
+
+- **Arm** on the sensor page (or any Start by hand) creates the page's AudioContext from
+  that tap and keeps it open between runs. Browsers only let a page play sound after a
+  tap, and the sensor plays the sonar tone, so this is what makes a later start
+  without anyone at the device possible. Arm also asks for the microphone.
+- While armed, the page checks in at `POST /api/night-watch/standby` (ingest token)
+  every second. The main brain queues `start` or `stop` at
+  `POST /api/night-watch/command` (no sign-in, like rescans), and the page picks it
+  up on its next check-in. Both live in memory in `lib/night-watch/relay.ts`.
+- `NwDeviceLive.armed` tells the main brain which devices it can control. An armed,
+  idle page holds a screen wake lock so it keeps hearing commands.
+- Reloading the sensor page disarms it (one tap needed again).
+
 ## Data model
 
 No changes. `NwLiveFrame` gains an optional `scope?: NwSonarScope`.
@@ -61,6 +75,9 @@ No changes. `NwLiveFrame` gains an optional `scope?: NwSonarScope`.
 
 ## Open questions
 
+- Does iPhone Safari keep the armed AudioContext usable for a remote start? Needs a
+  test on a real phone.
+
 - Should only one main brain be allowed at a time? (Would need a server setting.)
 
 ## Done when
@@ -68,3 +85,5 @@ No changes. `NwLiveFrame` gains an optional `scope?: NwSonarScope`.
 - [ ] A computer switched to Main brain shows every online sensor's ridgeline and
       trace, updating live, and remembers the choice after a reload.
 - [ ] The sensor tab shows only status, alerts and tips while running.
+- [ ] An armed phone starts and stops from the main brain without a tap (to test on
+      Chrome for Android and iPhone Safari).

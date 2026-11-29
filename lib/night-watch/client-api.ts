@@ -1,4 +1,4 @@
-import type { NwEventRow } from '@/lib/types';
+import type { NwEventRow, NwSensorCommand } from '@/lib/types';
 
 /** PATCH /api/night-watch/events/[id] from the browser. */
 export async function answerEvent(
@@ -25,4 +25,19 @@ export async function requestRescan(deviceId?: string): Promise<number> {
   const json: { devices?: number; error?: string } = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
   return json.devices ?? 0;
+}
+
+/** Tells an armed sensor to start or stop; it acts on its next check-in. */
+export async function sendSensorCommand(
+  deviceId: string,
+  command: NwSensorCommand
+): Promise<void> {
+  const res = await fetch('/api/night-watch/command', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ deviceId, command }),
+  });
+  if (res.ok) return;
+  const json: { error?: string } = await res.json().catch(() => ({}));
+  throw new Error(json.error ?? `HTTP ${res.status}`);
 }

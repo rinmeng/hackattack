@@ -2,7 +2,9 @@ import 'server-only';
 
 import { EventEmitter } from 'node:events';
 
-import type { NwLiveMessage } from '@/lib/types';
+import type { NwLiveMessage, NwSensorCommand } from '@/lib/types';
+
+import { STANDBY_TIMEOUT_MS } from './constants';
 
 declare global {
   // One relay per server process, kept on globalThis so every route handler (and dev
@@ -11,6 +13,43 @@ declare global {
   // Per device: when its last live batch arrived, and when it said goodbye.
   var __nightWatchLiveSeen: Map<string, number> | undefined;
   var __nightWatchGoneAt: Map<string, number> | undefined;
+  // Armed sensor pages: when each last checked in, and commands waiting for them.
+  var __nightWatchStandby: Map<string, number> | undefined;
+  var __nightWatchCommands: Map<string, NwSensorCommand> | undefined;
+}
+
+function standby(): Map<string, number> {
+  globalThis.__nightWatchStandby ??= new Map();
+  return globalThis.__nightWatchStandby;
+}
+
+function commands(): Map<string, NwSensorCommand> {
+  globalThis.__nightWatchCommands ??= new Map();
+  return globalThis.__nightWatchCommands;
+}
+
+/**
+ * An armed sensor page checking in. Returns the command waiting for it, if any, and
+ * clears it, so each command runs once.
+ */
+export function checkIn(deviceId: string): NwSensorCommand | null {
+  standby().set(deviceId, Date.now());
+  const command = commands().get(deviceId) ?? null;
+  commands().delete(deviceId);
+  return command;
+}
+
+/** True while the device's sensor page is armed and checking in. */
+export function isArmed(deviceId: string): boolean {
+  const at = standby().get(deviceId);
+  return at !== undefined && Date.now() - at <= STANDBY_TIMEOUT_MS;
+}
+
+/** Queues a start or stop for an armed sensor; false if it isn't armed. */
+export function queueCommand(deviceId: string, command: NwSensorCommand): boolean {
+  if (!isArmed(deviceId)) return false;
+  commands().set(deviceId, command);
+  return true;
 }
 
 function liveSeen(): Map<string, number> {

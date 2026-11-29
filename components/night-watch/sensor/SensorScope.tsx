@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 
 import { Text } from '@/components/Text';
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -26,6 +27,8 @@ interface SensorScopeProps {
   subtitle?: string;
   /** The sensor stopped or went offline: hold the plots still. */
   paused?: boolean;
+  /** Shown at the right of the header, e.g. the main brain's Start/Stop button. */
+  action?: ReactNode;
 }
 
 /** Sizes the canvas backing store to its CSS size and returns a 2D context. */
@@ -180,6 +183,7 @@ export function SensorScope({
   title = 'Live view',
   subtitle,
   paused,
+  action,
 }: SensorScopeProps) {
   const spectrumRef = useRef<HTMLCanvasElement | null>(null);
   const frame = history.length > 0 ? history[history.length - 1] : null;
@@ -210,6 +214,7 @@ export function SensorScope({
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         {subtitle && <CardDescription>{subtitle}</CardDescription>}
+        {action && <CardAction>{action}</CardAction>}
       </CardHeader>
       <CardContent className='flex flex-col gap-3'>
         {sonar && (

@@ -141,7 +141,12 @@ export interface NwDeviceLive {
   recent: NwLivePoint[];
   online: boolean;
   active: boolean;
+  /** Its sensor page is open and armed, so the main brain can start or stop it. */
+  armed: boolean;
 }
+
+/** What the main brain can tell an armed sensor page to do. */
+export type NwSensorCommand = 'start' | 'stop';
 
 /** One Server-Sent Events message from /api/night-watch/stream. */
 export interface NwStreamMessage {

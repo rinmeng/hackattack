@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import { Info, LayoutGrid, Mic, MicOff, Radio, Waves } from 'lucide-react';
+import { Hand, Info, LayoutGrid, Mic, MicOff, Radio, Waves } from 'lucide-react';
 
 import { MainBrainView } from '@/components/night-watch/sensor/MainBrainView';
 import { StatTile } from '@/components/night-watch/StatTile';
@@ -36,13 +36,17 @@ import {
 } from '@/components/ui';
 import { useToast } from '@/hooks/use-toast';
 import { DURATIONS } from '@/lib/durations';
-import { CALIBRATION_MS } from '@/lib/night-watch/constants';
+import {
+  CALIBRATION_MS,
+  INGEST_TOKEN_HEADER,
+  STANDBY_POLL_MS,
+} from '@/lib/night-watch/constants';
 import {
   INITIAL_SENSOR_STATE,
   SensorEngine,
   type SensorState,
 } from '@/lib/night-watch/sensor/engine';
-import type { NwRole } from '@/lib/types';
+import type { NwRole, NwSensorCommand } from '@/lib/types';
 
 const STORAGE_KEY = 'night-watch:sensor';
 /** Which view this browser opens on: the sensor itself, or the main brain. */
@@ -148,6 +152,13 @@ export function SensorClient() {
   const [deviceOpen, setDeviceOpen] = useState(true);
   const [view, setView] = useState<SensorView>('sensor');
   const engineRef = useRef<SensorEngine | null>(null);
+  /**
+   * One AudioContext for the page, created from a tap (Arm or Start) and kept open
+   * between runs, so the main brain can start this sensor later without a new tap.
+   */
+  const audioRef = useRef<AudioContext | null>(null);
+  // Armed: checking in with the server so the main brain can start and stop it.
+  const [armed, setArmed] = useState(false);
 
   // localStorage is only touched after mount, never during render.
   useEffect(() => {
@@ -189,6 +200,8 @@ export function SensorClient() {
       toastRef.current.dismiss(COUNTDOWN_TOAST_ID);
       engineRef.current?.stop();
       engineRef.current = null;
+      void audioRef.current?.close().catch(() => undefined);
+      audioRef.current = null;
     };
   }, []);
 
@@ -215,12 +228,44 @@ export function SensorClient() {
 
   const running = !['idle', 'stopped', 'error'].includes(state.status);
 
-  const start = async () => {
-    if (!config) return;
-    if (!isConfigured(config)) {
-      setDeviceOpen(true);
-      toast.error('Fill in device name, room and ingest token first.');
+  /** Call from a tap: creates (or wakes) the page's AudioContext while that's allowed. */
+  const unlockAudio = () => {
+    if (typeof AudioContext === 'undefined') return;
+    audioRef.current ??= new AudioContext();
+    void audioRef.current.resume().catch(() => undefined);
+  };
+
+  const requireConfig = (c: SavedConfig | null): c is SavedConfig => {
+    if (!c) return false;
+    if (isConfigured(c)) return true;
+    setDeviceOpen(true);
+    toast.error('Fill in device name, room and ingest token first.');
+    return false;
+  };
+
+  /** Tap once so the main brain can start this sensor later without anyone here. */
+  const arm = async () => {
+    if (!requireConfig(config)) return;
+    unlockAudio();
+    try {
+      // Ask for the microphone now, while someone is here to allow it.
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+    } catch {
+      toast.error('Allow the microphone first, then tap Arm again.');
       return;
+    }
+    setArmed(true);
+    toast.success('Armed: the main brain can start and stop this sensor now.');
+  };
+
+  /** From a tap, or from the main brain once armed (`remote`). */
+  const start = async (remote = false) => {
+    if (!requireConfig(config)) return;
+    if (!remote) {
+      unlockAudio();
+      // Starting by hand also arms it: the audio is unlocked from here on.
+      setArmed(true);
     }
     setDeviceOpen(false);
     const engine = new SensorEngine((next) => {
@@ -228,13 +273,68 @@ export function SensorClient() {
       if (next.serverDevice) syncFromServer(next.serverDevice);
     });
     engineRef.current = engine;
-    await engine.start({ ...config, name: config.name.trim(), room: config.room.trim() });
+    await engine.start(
+      { ...config, name: config.name.trim(), room: config.room.trim() },
+      audioRef.current ?? undefined
+    );
   };
 
   const stop = () => {
     engineRef.current?.stop();
     engineRef.current = null;
   };
+
+  // While armed, check in about once a second and run what the main brain asks for.
+  const commandRef = useRef<(command: NwSensorCommand) => void>(() => {});
+  useEffect(() => {
+    commandRef.current = (command) => {
+      if (command === 'start' && !running) void start(true);
+      if (command === 'stop' && running) stop();
+    };
+  });
+  const deviceId = config?.id;
+  const token = config?.token;
+  useEffect(() => {
+    if (!armed || !deviceId || !token) return;
+    let busy = false;
+    const timer = setInterval(async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        const res = await fetch('/api/night-watch/standby', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', [INGEST_TOKEN_HEADER]: token },
+          body: JSON.stringify({ deviceId }),
+        });
+        const json: { command?: NwSensorCommand | null } = await res.json();
+        if (json.command) commandRef.current(json.command);
+      } catch {
+        // Offline for a moment: try again on the next tick.
+      } finally {
+        busy = false;
+      }
+    }, STANDBY_POLL_MS);
+    return () => clearInterval(timer);
+  }, [armed, deviceId, token]);
+
+  // Keep the screen on while armed and idle, so the page can still hear commands.
+  // (The engine holds its own wake lock while running.)
+  useEffect(() => {
+    if (!armed || running || !('wakeLock' in navigator)) return;
+    let lock: WakeLockSentinel | null = null;
+    let cancelled = false;
+    void navigator.wakeLock
+      .request('screen')
+      .then((l) => {
+        if (cancelled) void l.release();
+        else lock = l;
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+      void lock?.release().catch(() => undefined);
+    };
+  }, [armed, running]);
 
   const togglePassive = (passiveOnly: boolean) => {
     update({ passiveOnly });
@@ -306,13 +406,20 @@ export function SensorClient() {
                       <MicOff /> Stop
                     </Button>
                   ) : (
-                    <Button
-                      className='ml-auto'
-                      onClick={() => void start()}
-                      disabled={!config}
-                    >
-                      <Mic /> Start sensor
-                    </Button>
+                    <div className='ml-auto flex gap-2'>
+                      {!armed && (
+                        <Button
+                          variant='outline'
+                          onClick={() => void arm()}
+                          disabled={!config}
+                        >
+                          <Hand /> Arm
+                        </Button>
+                      )}
+                      <Button onClick={() => void start()} disabled={!config}>
+                        <Mic /> Start sensor
+                      </Button>
+                    </div>
                   )}
                 </CardHeader>
                 <AccordionContent className='pb-0'>
@@ -430,11 +537,14 @@ export function SensorClient() {
                     ? `Recording starts in ${state.countdown}…`
                     : STATUS_LABEL[state.status]}
                 </Badge>
+                {armed && <Badge variant='secondary'>Armed</Badge>}
               </CardTitle>
               <CardDescription>
                 {running
                   ? 'Live graphs are on the main brain and the dashboard, not here, so this device only listens and sends.'
-                  : 'Start the sensor, then watch it from the main brain or the dashboard.'}
+                  : armed
+                    ? 'Armed: the main brain can start this sensor. Leave this page open with the screen on.'
+                    : 'Start the sensor here, or tap Arm so the main brain can start it. Watch it from the main brain or the dashboard.'}
               </CardDescription>
               {state.countdown !== null && (
                 <div className='flex items-baseline gap-3 pt-2' aria-live='polite'>
