@@ -28,6 +28,17 @@ function escapeXml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
+/** The real reason behind Node's generic "fetch failed" (e.g. ENOTFOUND, ECONNRESET). */
+function networkCause(error: unknown): string {
+  if (!(error instanceof Error)) return 'network error';
+  const cause: unknown = error.cause;
+  if (cause instanceof Error) {
+    const code = 'code' in cause && typeof cause.code === 'string' ? cause.code : null;
+    return code ? `${code} (${cause.message})` : cause.message;
+  }
+  return error.name === 'TimeoutError' ? 'timed out after 10 s' : error.message;
+}
+
 /**
  * Phones NIGHT_WATCH_ALERT_PHONE and reads `message` aloud twice. Uses Twilio's REST
  * API directly (no SDK) with inline TwiML. Returns the call SID; throws on failure.
@@ -43,18 +54,32 @@ export async function placeCall(message: string): Promise<string> {
     From: process.env.TWILIO_FROM_NUMBER!,
     Twiml: `<Response>${say}<Pause length="1"/>${say}</Response>`,
   });
-  const res = await fetch(
-    `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Calls.json`,
-    {
-      method: 'POST',
-      headers: {
-        authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString('base64')}`,
-        'content-type': 'application/x-www-form-urlencoded',
-      },
-      body,
-      signal: AbortSignal.timeout(10_000),
+  const send = () =>
+    fetch(
+      `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Calls.json`,
+      {
+        method: 'POST',
+        headers: {
+          authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString('base64')}`,
+          'content-type': 'application/x-www-form-urlencoded',
+        },
+        body,
+        signal: AbortSignal.timeout(10_000),
+      }
+    );
+  let res: Response;
+  try {
+    res = await send();
+  } catch {
+    // A network blip (Node reports only "fetch failed"): try once more. At worst a
+    // request that did reach Twilio rings twice, which beats a missed alert.
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    try {
+      res = await send();
+    } catch (error) {
+      throw new Error(`Could not reach Twilio: ${networkCause(error)}`);
     }
-  );
+  }
   const json: { sid?: string; message?: string } = await res.json().catch(() => ({}));
   if (!res.ok || !json.sid) throw new Error(json.message ?? `Twilio HTTP ${res.status}`);
   return json.sid;
