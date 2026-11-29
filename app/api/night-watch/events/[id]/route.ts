@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 
-import { checkDashboardAuth } from '@/lib/night-watch/dashboard-auth';
 import { eventPatchSchema } from '@/lib/night-watch/schema';
 import { getStore } from '@/lib/night-watch/store';
 import type { TablesUpdate } from '@/lib/types';
@@ -11,15 +10,11 @@ export const dynamic = 'force-dynamic';
  * Answers an event from the dashboard: confirm ("this was me"), deny ("not me"), or
  * resolve (acknowledge without changing the verdict). Confirmed events are treated as
  * normal when baselines are rebuilt; denied ones never are.
- * Requires a signed-in Cursor viewer (or the local simulated viewer).
  */
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const denied = await checkDashboardAuth(request);
-  if (denied) return denied;
-
   const { id } = await params;
   let body: unknown;
   try {

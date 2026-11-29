@@ -8,7 +8,7 @@ import {
   VACATION_CALL_COOLDOWN_MS,
   VACATION_TEST_CALL_COOLDOWN_MS,
 } from './constants';
-import { isAlertCallConfigured, missingTwilioEnv, placeCall } from './twilio';
+import { isAlertCallConfigured, missingAlertCallEnv, placeCall } from './twilio';
 
 interface VacationState {
   since: number | null;
@@ -47,7 +47,7 @@ export function vacationStatus(): NwVacationStatus {
     on: s.since !== null,
     since: s.since,
     callsConfigured: isAlertCallConfigured(),
-    missingEnv: missingTwilioEnv(),
+    missingEnv: missingAlertCallEnv(),
     lastCall: s.lastCall,
   };
 }

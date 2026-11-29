@@ -3,9 +3,9 @@ import 'server-only';
 import { SITE_NAME } from '@/config/site';
 
 /**
- * Alfred Financial Intelligence's cloud natural-voice path (Bland AI).
- * Same outbound API; task text is a home-motion alert instead of a vendor negotiation.
- * Vacation alerts use Bland when BLAND_AI_API_KEY is set; otherwise static Twilio Polly.
+ * Natural-voice vacation alerts via Bland AI's outbound call API. "Alfred" checks in
+ * with the homeowner about motion while nobody is expected home.
+ * Used when BLAND_AI_API_KEY is set; otherwise vacation alerts fall back to Twilio Polly.
  */
 
 export function isBlandVoiceConfigured(): boolean {
@@ -33,11 +33,11 @@ OBJECTIVE:
 2. Help them choose what to do: that was them / false alarm, keep watching, or they need help / emergency services.
 3. Confirm their choice in one short line and end warmly ("talk soon", "take care").
 
-HOW TO SPEAK (same rules as Alfred's negotiation agent):
+HOW TO SPEAK:
 - Real conversation, not a script reader. 1–3 short sentences, then let them talk.
 - Contractions. Natural acknowledgments: "gotcha", "okay yeah", "alright", "I hear you".
 - Never list numbered menus. Weave choices into normal speech.
-- Match their energy. Never say you are an AI or bot.
+- Match their energy. Don't volunteer that you are an AI, but if they ask, answer honestly.
 - Never claim you already dialed emergency services — urge them to call if needed; you log the alert.
 - Never say "I'm listening."
 

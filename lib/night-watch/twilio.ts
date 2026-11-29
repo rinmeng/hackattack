@@ -18,7 +18,7 @@ export function isAlertCallConfigured(): boolean {
 }
 
 /** Names of env vars still empty for the active alert-call path. */
-export function missingTwilioEnv(): string[] {
+export function missingAlertCallEnv(): string[] {
   if (isBlandVoiceConfigured()) return [];
   if (process.env.BLAND_AI_API_KEY?.trim()) {
     return ['NIGHT_WATCH_ALERT_PHONE'].filter((name) => !process.env[name]);
@@ -67,7 +67,7 @@ export async function placeCall(
     return placeBlandAlertCall(context.room, context.reason);
   }
 
-  const missing = missingTwilioEnv();
+  const missing = missingAlertCallEnv();
   if (missing.length > 0) throw new Error(`Missing ${missing.join(', ')} in .env.local`);
   if (!isTwilioConfigured()) {
     throw new Error('Twilio is not configured for this alert call path');
