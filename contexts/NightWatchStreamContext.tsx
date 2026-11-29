@@ -10,6 +10,7 @@ import type {
   NwLiveMessage,
   NwStorageMode,
   NwStreamMessage,
+  NwVacationStatus,
 } from '@/lib/types';
 
 export interface NightWatchStreamValue {
@@ -20,6 +21,10 @@ export interface NightWatchStreamValue {
   events: NwEventRow[];
   /** Last 10 s of 100 ms frames per device id, relayed live from the sensors. */
   live: Record<string, NwLiveFrame[]>;
+  /** Vacation mode, as of the last tick (null until the first one, if not passed in). */
+  vacation: NwVacationStatus | null;
+  /** Applies a vacation change made here before the next tick confirms it. */
+  setVacation: (vacation: NwVacationStatus) => void;
   /** Applies a local change (e.g. an answered event) before the next tick confirms it. */
   patchEvent: (event: NwEventRow) => void;
 }
@@ -39,6 +44,7 @@ interface ProviderProps {
   initialEvents: NwEventRow[];
   storage: NwStorageMode;
   serverTime: number;
+  initialVacation?: NwVacationStatus | null;
   children: React.ReactNode;
 }
 
@@ -48,6 +54,7 @@ export function NightWatchStreamProvider({
   initialEvents,
   storage: initialStorage,
   serverTime: initialServerTime,
+  initialVacation = null,
   children,
 }: ProviderProps) {
   const [connected, setConnected] = useState(false);
@@ -55,6 +62,7 @@ export function NightWatchStreamProvider({
   const [events, setEvents] = useState(initialEvents);
   const [storage, setStorage] = useState(initialStorage);
   const [serverTime, setServerTime] = useState(initialServerTime);
+  const [vacation, setVacation] = useState(initialVacation);
   const [live, setLive] = useState<Record<string, NwLiveFrame[]>>({});
 
   useEffect(() => {
@@ -68,6 +76,7 @@ export function NightWatchStreamProvider({
         setDevices(data.devices);
         setStorage(data.storage);
         setServerTime(data.serverTime);
+        setVacation(data.vacation);
         setEvents((current) => mergeEvents(current, data.events));
       } catch {
         // Ignore a malformed tick; the next one replaces it.
@@ -105,9 +114,11 @@ export function NightWatchStreamProvider({
       devices,
       events,
       live,
+      vacation,
+      setVacation,
       patchEvent: (event) => setEvents((current) => mergeEvents(current, [event])),
     }),
-    [connected, storage, serverTime, devices, events, live]
+    [connected, storage, serverTime, devices, events, live, vacation]
   );
 
   return (

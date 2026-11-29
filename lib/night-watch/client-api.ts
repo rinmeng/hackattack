@@ -1,4 +1,4 @@
-import type { NwEventRow, NwSensorCommand } from '@/lib/types';
+import type { NwEventRow, NwSensorCommand, NwVacationStatus } from '@/lib/types';
 
 /** PATCH /api/night-watch/events/[id] from the browser. */
 export async function answerEvent(
@@ -40,4 +40,20 @@ export async function sendSensorCommand(
   if (res.ok) return;
   const json: { error?: string } = await res.json().catch(() => ({}));
   throw new Error(json.error ?? `HTTP ${res.status}`);
+}
+
+/** POST /api/night-watch/vacation: turn vacation mode on or off, or place a test call. */
+export async function updateVacation(
+  body: { on: boolean } | { test: true }
+): Promise<NwVacationStatus> {
+  const res = await fetch('/api/night-watch/vacation', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const json: { vacation?: NwVacationStatus; error?: string } = await res
+    .json()
+    .catch(() => ({}));
+  if (!res.ok || !json.vacation) throw new Error(json.error ?? `HTTP ${res.status}`);
+  return json.vacation;
 }

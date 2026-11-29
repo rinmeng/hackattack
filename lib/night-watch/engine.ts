@@ -20,6 +20,7 @@ import {
 import { round } from './stats';
 import type { NightWatchStore } from './store';
 import { toIso } from './time';
+import { escalate } from './vacation';
 
 // ---------------------------------------------------------------------------
 // Background-noise scan per sensor session (cached per process, on globalThis so it
@@ -192,7 +193,7 @@ export async function ingest(
   });
 
   await store.insertReadings(rows.map((r) => r.insert));
-  const created = await detect(store, device.id, rows, simulated, startedAt);
+  const created = await detect(store, device, rows, simulated, startedAt);
   return {
     ok: true,
     seconds: rows.length,
@@ -242,7 +243,7 @@ function isOpen(e: NwEventRow | null, ms: number, scanStart: number): e is NwEve
 
 async function detect(
   store: NightWatchStore,
-  deviceId: string,
+  { id: deviceId, room }: { id: string; room: string },
   rows: ScoredRow[],
   simulated: boolean,
   scanStart: number
@@ -313,6 +314,7 @@ async function detect(
       status: 'pending',
       simulated,
     });
+    await escalate(open, room);
     created++;
   }
   await flush();

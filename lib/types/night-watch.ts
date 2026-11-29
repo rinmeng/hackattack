@@ -148,10 +148,26 @@ export interface NwDeviceLive {
 /** What the main brain can tell an armed sensor page to do. */
 export type NwSensorCommand = 'start' | 'stop';
 
+/**
+ * Vacation mode: nobody is expected home, so new motion phones the alert number
+ * (through Twilio) instead of asking "Was this you?".
+ */
+export interface NwVacationStatus {
+  on: boolean;
+  /** Epoch ms when it was turned on. */
+  since: number | null;
+  /** All the Twilio env vars are set. */
+  callsConfigured: boolean;
+  /** Twilio env vars that are still empty. */
+  missingEnv: string[];
+  lastCall: { at: number; ok: boolean; error: string | null } | null;
+}
+
 /** One Server-Sent Events message from /api/night-watch/stream. */
 export interface NwStreamMessage {
   serverTime: number;
   storage: NwStorageMode;
+  vacation: NwVacationStatus;
   devices: NwDeviceLive[];
   events: NwEventRow[];
 }

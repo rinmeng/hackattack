@@ -8,6 +8,7 @@ import { AnomaliesTab } from '@/components/night-watch/AnomaliesTab';
 import { HealthTab } from '@/components/night-watch/HealthTab';
 import { LiveTab } from '@/components/night-watch/LiveTab';
 import { StorageBanner } from '@/components/night-watch/StorageBanner';
+import { VacationMode } from '@/components/night-watch/VacationMode';
 import { Text } from '@/components/Text';
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui';
 import { NightWatchStreamProvider } from '@/contexts/NightWatchStreamContext';
@@ -62,8 +63,10 @@ export default async function NightWatchPage() {
         initialEvents={data.events}
         storage={data.storage}
         serverTime={data.generatedAt}
+        initialVacation={data.vacation}
       >
         <AlertCenter />
+        <VacationMode />
         <Tabs defaultValue='live'>
           <TabsList className='flex h-auto w-full flex-wrap justify-start'>
             {TABS.map(([value, label]) => (

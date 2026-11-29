@@ -2,6 +2,7 @@ import { STREAM_EVENTS_WINDOW_MS, STREAM_TICK_MS } from '@/lib/night-watch/const
 import { loadDevicesLive } from '@/lib/night-watch/live';
 import { getStore } from '@/lib/night-watch/store';
 import { toIso } from '@/lib/night-watch/time';
+import { vacationStatus } from '@/lib/night-watch/vacation';
 import type { NwStreamMessage } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -30,6 +31,7 @@ export async function GET(request: Request) {
           const message: NwStreamMessage = {
             serverTime: now,
             storage: store.mode,
+            vacation: vacationStatus(),
             devices,
             events,
           };
