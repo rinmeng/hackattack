@@ -82,6 +82,9 @@ export default function RootLayout({
       )}
     >
       <body className='antialiased'>
+        {/* `pnpm dev:demo` sets DEMO_MODE=1. Next 16 still shows its "Issues" badge with
+            devIndicators off, so hide the whole dev overlay while presenting. */}
+        {process.env.DEMO_MODE === '1' && <style>{'nextjs-portal{display:none}'}</style>}
         <AuthProvider>
           <ThemeProvider attribute='class' defaultTheme='system' enableSystem>
             <ToastProvider>
