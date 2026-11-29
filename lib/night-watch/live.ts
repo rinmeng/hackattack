@@ -1,3 +1,4 @@
+import { deviceTitle } from './format';
 import 'server-only';
 
 import type { NwDeviceLive, NwLivePoint } from '@/lib/types';
@@ -58,6 +59,6 @@ export async function loadDevicesLive(store: NightWatchStore): Promise<NwDeviceL
     (a, b) =>
       Number(b.active) - Number(a.active) ||
       Number(b.online) - Number(a.online) ||
-      a.device.room.localeCompare(b.device.room)
+      deviceTitle(a.device).localeCompare(deviceTitle(b.device))
   );
 }

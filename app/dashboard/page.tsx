@@ -19,7 +19,7 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   title: 'Dashboard',
   robots: { index: false, follow: false },
-  alternates: { canonical: '/night-watch' },
+  alternates: { canonical: '/dashboard' },
   description:
     'Live motion, unusual activity and device health for every sensor in your home.',
 };
@@ -47,11 +47,7 @@ export default async function NightWatchPage() {
             recorded.
           </Text>
         </div>
-        <Button
-          variant='outline'
-          nativeButton={false}
-          render={<Link href='/night-watch/sensor' />}
-        >
+        <Button variant='outline' nativeButton={false} render={<Link href='/sensor' />}>
           <Radio /> Open sensor page
         </Button>
       </div>

@@ -11,6 +11,7 @@ import type {
 
 import { isIngestTokenConfigured } from './auth';
 import { DASHBOARD_DAYS } from './constants';
+import { deviceTitle } from './format';
 import { loadDevicesLive } from './live';
 import { getStore } from './store';
 import { toIso } from './time';
@@ -66,7 +67,7 @@ export async function loadDashboard(): Promise<DashboardData> {
     activity: [...buckets.values()].sort((a, b) => a.t - b.t),
     coverage: devices.map(({ device }) => ({
       device_id: device.id,
-      room: device.room,
+      room: deviceTitle(device),
       coverage: Math.min(
         100,
         Math.round(((minutesWithData.get(device.id) ?? 0) / 1440) * 100)

@@ -1,4 +1,9 @@
-import type { NwEventRow, NwSensorCommand, NwVacationStatus } from '@/lib/types';
+import type {
+  NwDeviceRow,
+  NwEventRow,
+  NwSensorCommand,
+  NwVacationStatus,
+} from '@/lib/types';
 
 /** PATCH /api/night-watch/events/[id] from the browser. */
 export async function answerEvent(
@@ -40,6 +45,23 @@ export async function sendSensorCommand(
   if (res.ok) return;
   const json: { error?: string } = await res.json().catch(() => ({}));
   throw new Error(json.error ?? `HTTP ${res.status}`);
+}
+
+/** PATCH /api/night-watch/devices/[id]: rename a device, or clear it with null. */
+export async function renameDevice(
+  id: string,
+  displayName: string | null
+): Promise<NwDeviceRow> {
+  const res = await fetch(`/api/night-watch/devices/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ displayName }),
+  });
+  const json: { device?: NwDeviceRow; error?: string } = await res
+    .json()
+    .catch(() => ({}));
+  if (!res.ok || !json.device) throw new Error(json.error ?? `HTTP ${res.status}`);
+  return json.device;
 }
 
 /** POST /api/night-watch/vacation: turn vacation mode on or off, or place a test call. */

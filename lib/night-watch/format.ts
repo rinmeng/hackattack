@@ -2,7 +2,7 @@
 
 import { format } from 'date-fns';
 
-import type { NwDeviceLive } from '@/lib/types';
+import type { NwDeviceLive, NwDeviceRow } from '@/lib/types';
 
 /** Series colors, from the theme's chart palette (chart-1 is too faint in light mode). */
 export const SERIES_COLORS = [
@@ -19,9 +19,18 @@ export function seriesColor(index: number): string {
   return SERIES_COLORS[index % SERIES_COLORS.length];
 }
 
+/** What the dashboard calls a device: the name set there, or the room it reports. */
+export function deviceTitle(device: Pick<NwDeviceRow, 'display_name' | 'room'>): string {
+  return device.display_name ?? device.room;
+}
+
+/** Device id to its full label: the dashboard name, or "room (device name)". */
 export function deviceNames(devices: readonly NwDeviceLive[]): Map<string, string> {
   return new Map(
-    devices.map((d) => [d.device.id, `${d.device.room} (${d.device.name})`])
+    devices.map((d) => [
+      d.device.id,
+      d.device.display_name ?? `${d.device.room} (${d.device.name})`,
+    ])
   );
 }
 

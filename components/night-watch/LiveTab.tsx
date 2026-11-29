@@ -28,7 +28,7 @@ import { useNightWatchStream } from '@/hooks/use-night-watch-stream';
 import { useToast } from '@/hooks/use-toast';
 import { requestRescan } from '@/lib/night-watch/client-api';
 import { CALIBRATION_MS, LIVE_CHART_MS, Z_THRESHOLD } from '@/lib/night-watch/constants';
-import { fmtAgo, seriesColor } from '@/lib/night-watch/format';
+import { deviceTitle, fmtAgo, seriesColor } from '@/lib/night-watch/format';
 import type { NwActivityPoint, NwDeviceLive } from '@/lib/types';
 import { getDelayClass } from '@/utils/animations';
 import { format } from 'date-fns';
@@ -107,13 +107,16 @@ export function LiveTab({ activity }: LiveTabProps) {
       <EmptyState
         icon={Radio}
         title='No sensors yet'
-        description='Open /night-watch/sensor on an old laptop or phone, or run the simulator.'
+        description='Open /sensor on an old laptop or phone, or run the simulator.'
       />
     );
   }
 
   const config: ChartConfig = Object.fromEntries(
-    devices.map((d, i) => [d.device.id, { label: d.device.room, color: seriesColor(i) }])
+    devices.map((d, i) => [
+      d.device.id,
+      { label: deviceTitle(d.device), color: seriesColor(i) },
+    ])
   );
 
   return (
@@ -151,7 +154,7 @@ export function LiveTab({ activity }: LiveTabProps) {
                     ) : (
                       <Waves className='size-4' />
                     )}
-                    {d.device.room}
+                    {deviceTitle(d.device)}
                   </span>
                   <span className='flex items-center gap-2'>
                     <Button

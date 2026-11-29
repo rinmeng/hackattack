@@ -20,6 +20,7 @@ import { NightWatchStreamProvider } from '@/contexts/NightWatchStreamContext';
 import { useNightWatchStream } from '@/hooks/use-night-watch-stream';
 import { useToast } from '@/hooks/use-toast';
 import { sendSensorCommand } from '@/lib/night-watch/client-api';
+import { deviceTitle } from '@/lib/night-watch/format';
 import type { NwDeviceLive, NwEventRow } from '@/lib/types';
 
 /** Alert start times for one device, for the trace's alert lines. */
@@ -41,8 +42,8 @@ function RemoteControl({ d }: { d: NwDeviceLive }) {
       await sendSensorCommand(d.device.id, command);
       toast.success(
         command === 'start'
-          ? `Starting ${d.device.room}: it counts down, then scans the room for 30 s.`
-          : `Stopping ${d.device.room}.`
+          ? `Starting ${deviceTitle(d.device)}: it counts down, then scans the room for 30 s.`
+          : `Stopping ${deviceTitle(d.device)}.`
       );
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not reach the sensor.');
@@ -72,7 +73,7 @@ function DeviceLive({ d }: { d: NwDeviceLive }) {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>{d.device.room}</CardTitle>
+          <CardTitle>{deviceTitle(d.device)}</CardTitle>
           <CardDescription>{subtitle}</CardDescription>
           <CardAction>
             <RemoteControl d={d} />
@@ -93,7 +94,7 @@ function DeviceLive({ d }: { d: NwDeviceLive }) {
 
   return (
     <SensorScope
-      title={d.device.room}
+      title={deviceTitle(d.device)}
       subtitle={d.online ? subtitle : `${subtitle} · offline`}
       mode={d.capabilities?.sonar ? 'sonar' : 'passive'}
       history={history}

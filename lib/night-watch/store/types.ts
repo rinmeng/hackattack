@@ -30,6 +30,8 @@ export interface NightWatchStore {
   listDevices(): Promise<NwDeviceRow[]>;
   /** Sets (or clears) where a device's background-noise scan starts. */
   setBaselineFrom(deviceId: string, from: string | null): Promise<void>;
+  /** Sets (or clears, with null) the name chosen on the dashboard. Null if no device. */
+  setDisplayName(deviceId: string, name: string | null): Promise<NwDeviceRow | null>;
 
   /** Upserts on (device_id, ts) so retried batches are idempotent. */
   insertReadings(rows: TablesInsert<'nw_readings'>[]): Promise<void>;

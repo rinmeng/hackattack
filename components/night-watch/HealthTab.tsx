@@ -3,6 +3,7 @@
 import { Download } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from 'recharts';
 
+import { DeviceName } from '@/components/night-watch/DeviceName';
 import { StatTile } from '@/components/night-watch/StatTile';
 import {
   Badge,
@@ -62,13 +63,15 @@ export function HealthTab({
       <Card>
         <CardHeader>
           <CardTitle>Devices</CardTitle>
-          <CardDescription>As reported by each sensor with every batch.</CardDescription>
+          <CardDescription>
+            As reported by each sensor with every batch. Tap the pencil to rename one.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Room</TableHead>
+                <TableHead>Name</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Sample rate</TableHead>
                 <TableHead>Mode</TableHead>
@@ -81,7 +84,9 @@ export function HealthTab({
             <TableBody>
               {devices.map((d) => (
                 <TableRow key={d.device.id}>
-                  <TableCell>{d.device.room}</TableCell>
+                  <TableCell>
+                    <DeviceName device={d.device} />
+                  </TableCell>
                   <TableCell>
                     <Badge variant={d.online ? 'default' : 'destructive'}>
                       {d.online ? 'Online' : 'Disconnected'}
