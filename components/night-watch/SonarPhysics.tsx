@@ -66,7 +66,7 @@ export function SonarSteps() {
           Sonar, from a phone speaker
         </Text>
         <Text variant='muted' size='lg'>
-          Night Watch senses motion the way bats and submarines do: send out sound and
+          Ultrasense senses motion the way bats and submarines do: send out sound and
           listen to how the echo comes back.
         </Text>
       </Reveal>

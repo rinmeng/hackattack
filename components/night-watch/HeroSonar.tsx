@@ -1,4 +1,4 @@
-import { MoonStar, Smartphone } from 'lucide-react';
+import { Radar, Smartphone } from 'lucide-react';
 
 import { Text } from '@/components/Text';
 
@@ -82,7 +82,7 @@ export function HeroSonar() {
           rounded-full border bg-card/95 px-3 py-1.5 shadow-md backdrop-blur delay-[600ms]
           lg:-left-4'
       >
-        <MoonStar className='size-3.5' />
+        <Radar className='size-3.5' />
         <Text size='xs' className='font-mono'>
           19.0 kHz · listening
         </Text>

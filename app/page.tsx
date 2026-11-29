@@ -8,7 +8,7 @@ import {
   ChevronDown,
   HardDrive,
   MicOff,
-  MoonStar,
+  Radar,
   Radio,
   ScanLine,
   Smartphone,
@@ -156,7 +156,7 @@ export default function Home() {
               size='lg'
               className='fade-in-from-bottom max-w-xl delay-[200ms]'
             >
-              Night Watch turns spare phones and laptops into private home sensors. They
+              Ultrasense turns spare phones and laptops into private home sensors. They
               send out a near-ultrasonic tone, catch the Doppler shift when something
               moves, and ask you &ldquo;Was this you?&rdquo;. No cameras, and no audio is
               ever recorded.
@@ -285,7 +285,7 @@ export default function Home() {
               It can&apos;t spy on you.
             </Text>
             <Text variant='muted' size='lg'>
-              Night Watch is built so that nothing it collects could embarrass you. It
+              Ultrasense is built so that nothing it collects could embarrass you. It
               knows that something moved in a room, and nothing else.
             </Text>
           </Reveal>
@@ -317,7 +317,7 @@ export default function Home() {
               className='flex size-16 items-center justify-center rounded-2xl border
                 bg-background shadow-sm'
             >
-              <MoonStar className='size-8' />
+              <Radar className='size-8' />
             </div>
             <Text variant='hd-xxl' as='h2' className='tracking-tight'>
               Got a spare device?
