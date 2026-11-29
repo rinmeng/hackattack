@@ -54,6 +54,10 @@ No changes. `NwLiveFrame` gains an optional `scope?: NwSonarScope`.
 - 2026-11-28: Main brain is a per-browser switch, not a server setting: no migration,
   and any computer can take over.
 - 2026-11-28: Built directly, without the orchestrator (the user's choice).
+- 2026-11-28: The sensor tab no longer draws a live view, to save work on phones. It
+  shows a "Sensor active" card (mode, frames sent, wake lock), the alerts and tips;
+  the graphs live on the main brain and the dashboard. The sonar sweep and "exactly
+  what this device sends" cards were removed too.
 
 ## Open questions
 
@@ -63,4 +67,4 @@ No changes. `NwLiveFrame` gains an optional `scope?: NwSonarScope`.
 
 - [ ] A computer switched to Main brain shows every online sensor's ridgeline and
       trace, updating live, and remembers the choice after a reload.
-- [ ] The sensor page's own live view works as before.
+- [ ] The sensor tab shows only status, alerts and tips while running.

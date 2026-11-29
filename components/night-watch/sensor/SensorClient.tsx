@@ -2,10 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import { Info, LayoutGrid, Mic, MicOff, Radio, ShieldCheck, Waves } from 'lucide-react';
+import { Info, LayoutGrid, Mic, MicOff, Radio, Waves } from 'lucide-react';
 
 import { MainBrainView } from '@/components/night-watch/sensor/MainBrainView';
-import { SensorScope } from '@/components/night-watch/sensor/SensorScope';
 import { StatTile } from '@/components/night-watch/StatTile';
 import { Text } from '@/components/Text';
 import {
@@ -37,7 +36,7 @@ import {
 } from '@/components/ui';
 import { useToast } from '@/hooks/use-toast';
 import { DURATIONS } from '@/lib/durations';
-import { CALIBRATION_MS, SONAR_MIN_SNR_DB } from '@/lib/night-watch/constants';
+import { CALIBRATION_MS } from '@/lib/night-watch/constants';
 import {
   INITIAL_SENSOR_STATE,
   SensorEngine,
@@ -253,10 +252,11 @@ export function SensorClient() {
   return (
     <div className='mx-auto flex max-w-5xl flex-col gap-6 px-4 pt-24 pb-12 sm:px-6'>
       <div className='flex flex-col gap-2'>
-        <Text variant='hd-lg'>Ultrasense sensor</Text>
+        <Text variant='hd-lg'>{view === 'main' ? 'Main brain' : 'Sensor'}</Text>
         <Text variant='muted' size='sm'>
-          Turns this device into a camera-free room sensor. Audio is analysed here and
-          never recorded or sent: only the numbers shown below leave this device.
+          {view === 'main'
+            ? "Every sensor's live view on one screen: the sonar spectrum and motion, ten times a second. If this device's sensor is running, it keeps sensing."
+            : 'Turns this device into a camera-free room sensor. Audio is analysed here and never recorded or sent: only numbers leave this device.'}
         </Text>
       </div>
 
@@ -392,15 +392,6 @@ export function SensorClient() {
             </Accordion>
           </Card>
 
-          {running && (
-            <SensorScope
-              mode={state.mode}
-              history={state.history}
-              alertTimes={state.alertTimes}
-              echo={state.echo}
-            />
-          )}
-
           {state.lastError && (
             <Alert variant='destructive'>
               <Info />
@@ -433,13 +424,18 @@ export function SensorClient() {
           <Card>
             <CardHeader>
               <CardTitle className='flex items-center gap-2'>
-                Status
+                {state.status === 'running' ? 'Sensor active' : 'Status'}
                 <Badge variant={state.status === 'running' ? 'default' : 'outline'}>
                   {state.countdown !== null
                     ? `Recording starts in ${state.countdown}…`
                     : STATUS_LABEL[state.status]}
                 </Badge>
               </CardTitle>
+              <CardDescription>
+                {running
+                  ? 'Live graphs are on the main brain and the dashboard, not here, so this device only listens and sends.'
+                  : 'Start the sensor, then watch it from the main brain or the dashboard.'}
+              </CardDescription>
               {state.countdown !== null && (
                 <div className='flex items-baseline gap-3 pt-2' aria-live='polite'>
                   <Text variant='hd-xl' className='tabular-nums'>
@@ -451,88 +447,22 @@ export function SensorClient() {
                 </div>
               )}
             </CardHeader>
-            <CardContent className='grid grid-cols-2 gap-3 md:grid-cols-4'>
+            <CardContent className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
               <StatTile
                 label='Mode'
                 value={state.mode === 'sonar' ? 'Sonar + passive' : 'Passive only'}
-                hint={
-                  caps?.toneHz
-                    ? `Tone ${caps.toneHz} Hz, SNR ${caps.snrDb} dB`
-                    : undefined
-                }
-              />
-              <StatTile
-                label='Sample rate'
-                value={state.sampleRate ? `${state.sampleRate} Hz` : '—'}
-                hint={
-                  caps
-                    ? caps.processingOff
-                      ? 'Mic processing off'
-                      : 'Mic processing ON'
-                    : undefined
-                }
               />
               <StatTile
                 label='Frames sent'
                 value={state.framesSent}
-                hint={`${state.batchesSent} batches, ${state.buffered} buffered`}
+                hint={
+                  state.buffered > 0 ? `${state.buffered} waiting to send` : undefined
+                }
               />
               <StatTile
                 label='Screen wake lock'
                 value={state.wakeLock ? 'Held' : 'Not held'}
-                hint={`Dropped: ${state.droppedFrames} frames`}
               />
-              <StatTile label='Level' value={frame ? `${frame.rms} dB` : '—'} />
-              <StatTile
-                label='Bands (low / mid / high)'
-                value={frame ? `${frame.low} / ${frame.mid} / ${frame.high}` : '—'}
-              />
-              <StatTile label='Flux' value={frame ? frame.flux : '—'} />
-              <StatTile
-                label='Motion (shifted bins)'
-                value={frame ? frame.motion : '—'}
-                hint={state.mode === 'sonar' ? 'Doppler of the tone echo' : 'Needs sonar'}
-              />
-            </CardContent>
-          </Card>
-
-          {state.sweep.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Sonar sweep</CardTitle>
-                <CardDescription>
-                  Peak SNR per tone. A tone needs at least {SONAR_MIN_SNR_DB} dB.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className='flex flex-wrap gap-2'>
-                {state.sweep.map((s) => (
-                  <Badge
-                    key={s.hz}
-                    variant={s.snrDb >= SONAR_MIN_SNR_DB ? 'default' : 'outline'}
-                  >
-                    {(s.hz / 1000).toFixed(2)} kHz: {s.snrDb} dB
-                  </Badge>
-                ))}
-              </CardContent>
-            </Card>
-          )}
-
-          <Card>
-            <CardHeader>
-              <CardTitle className='flex items-center gap-2'>
-                <ShieldCheck className='size-4' /> Exactly what this device sends
-              </CardTitle>
-              <CardDescription>
-                The body of the last POST to /api/night-watch/ingest, byte for byte.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <pre
-                className='max-h-80 overflow-auto bg-muted p-3 font-mono text-xs break-all
-                  whitespace-pre-wrap'
-              >
-                {state.lastPayload ?? 'Nothing sent yet.'}
-              </pre>
             </CardContent>
           </Card>
 
@@ -565,10 +495,6 @@ export function SensorClient() {
         </TabsContent>
 
         <TabsContent value='main' className='flex flex-col gap-6'>
-          <Text variant='muted' size='sm'>
-            Every sensor&apos;s live view on this screen. This device keeps sensing on the
-            Sensor tab if it&apos;s running.
-          </Text>
           <MainBrainView />
         </TabsContent>
       </Tabs>

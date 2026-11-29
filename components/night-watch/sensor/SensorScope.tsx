@@ -12,11 +12,6 @@ import {
 } from '@/components/ui';
 import { ScopeScreen } from '@/components/night-watch/ScopeScreen';
 import { VelocityTrace } from '@/components/night-watch/VelocityTrace';
-import {
-  GUARD_NOISE_Z,
-  PROXIMITY_Z,
-  SUSTAIN_FRAMES,
-} from '@/lib/night-watch/sensor/detector';
 import { scopePalette, withAlpha } from '@/lib/night-watch/scope-theme';
 import type { NwLiveFrame, NwMode, NwSonarScope } from '@/lib/types';
 
@@ -25,8 +20,6 @@ interface SensorScopeProps {
   history: NwLiveFrame[];
   mode: NwMode;
   alertTimes: number[];
-  /** Detector internals, only known on the sensor itself. */
-  echo?: { z: number; guardZ: number; calibrating: boolean } | null;
   /** Card title (default "Live view"), e.g. the room on the main brain. */
   title?: string;
   /** Shown under the title, e.g. the device name. */
@@ -184,7 +177,6 @@ export function SensorScope({
   history,
   mode,
   alertTimes,
-  echo = null,
   title = 'Live view',
   subtitle,
   paused,
@@ -237,13 +229,6 @@ export function SensorScope({
                   ? 'Still'
                   : `${frame.motion > 0 ? 'Moving' : 'Echo'} ${direction}, about ${speed.toFixed(2)} m/s`}
             </Text>
-            {echo && (
-              <Text variant='muted' size='xs' className='tabular-nums'>
-                {echo.calibrating
-                  ? 'Re-measuring the still sonar baseline: keep still…'
-                  : `Echo z ${echo.z.toFixed(1)} (moving needs ${PROXIMITY_Z}+ for ${SUSTAIN_FRAMES} checks in a row) · noise z ${echo.guardZ.toFixed(1)} (ignored above ${GUARD_NOISE_Z})`}
-              </Text>
-            )}
           </>
         )}
         <VelocityTrace
