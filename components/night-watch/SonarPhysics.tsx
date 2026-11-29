@@ -57,11 +57,8 @@ const examples = [
 /** Slide body: the four stages of sonar sensing, revealed one at a time. */
 export function SonarSteps() {
   return (
-    <div className='flex flex-col gap-12'>
+    <div className='flex flex-col gap-8'>
       <Reveal className='flex max-w-3xl flex-col gap-4'>
-        <Text variant='muted' size='sm' className='font-mono tracking-widest uppercase'>
-          What powers it
-        </Text>
         <Text variant='hd-xl' as='h2' className='tracking-tight'>
           Sonar, from a phone speaker
         </Text>
@@ -71,7 +68,7 @@ export function SonarSteps() {
         </Text>
       </Reveal>
 
-      <ol className='grid gap-x-12 gap-y-10 md:grid-cols-2'>
+      <ol className='grid gap-x-12 gap-y-7 md:grid-cols-2'>
         {steps.map((step, idx) => (
           <li key={step.title}>
             <Reveal index={idx + 1} className='flex gap-5'>
@@ -107,17 +104,14 @@ export function SonarSteps() {
 /** Slide body: the Doppler formula, a spectrum sketch and worked examples. */
 export function DopplerShift() {
   return (
-    <div className='flex flex-col gap-12'>
-      <div className='grid gap-12 lg:grid-cols-2 lg:items-center'>
+    <div className='flex flex-col gap-10'>
+      <div className='grid gap-10 lg:grid-cols-2 lg:items-center'>
         <Reveal className='flex flex-col gap-6'>
-          <Text variant='muted' size='sm' className='font-mono tracking-widest uppercase'>
-            The physics
-          </Text>
           <Text variant='hd-xl' as='h2' className='tracking-tight'>
             The Doppler shift
           </Text>
           <div
-            className='rounded-2xl border bg-card px-6 py-8 text-center font-mono text-2xl
+            className='rounded-2xl border bg-card px-6 py-5 text-center font-mono text-2xl
               whitespace-nowrap font-semibold tracking-tight shadow-sm sm:text-4xl'
           >
             Δf = 2 · v · f₀ / c
@@ -146,7 +140,7 @@ export function DopplerShift() {
             <Reveal
               key={ex.label}
               index={idx + 2}
-              className='flex flex-col gap-1 rounded-2xl border bg-card p-6 shadow-sm'
+              className='flex flex-col gap-1 rounded-2xl border bg-card p-5 shadow-sm'
             >
               <Text variant='muted' size='sm'>
                 {ex.label} · {ex.mps} m/s

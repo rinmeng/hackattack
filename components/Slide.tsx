@@ -12,8 +12,10 @@ interface SlideProps {
 }
 
 /**
- * A full-screen section that page scrolling snaps to. Put slides inside a
- * `SlideDeck` element (`.slide-deck`) to turn snapping on for the page.
+ * A section that page scrolling snaps to. Where the screen is big enough
+ * (`slide-lock`, see globals.css) it is exactly one screen tall, so every slide
+ * lines up with the snap points; elsewhere it grows with its content.
+ * The top padding clears the fixed navbar (64px), and content is centred below it.
  */
 export function Slide({ id, label, children, muted, className }: SlideProps) {
   return (
@@ -21,12 +23,16 @@ export function Slide({ id, label, children, muted, className }: SlideProps) {
       id={id}
       aria-label={label}
       className={cn(
-        'relative flex min-h-svh snap-start snap-always items-center',
-        muted && 'border-y bg-muted/40',
+        'relative flex min-h-svh snap-start snap-always flex-col pt-16',
+        'slide-lock:h-svh slide-lock:min-h-0 slide-lock:overflow-hidden',
+        muted && 'bg-muted/40',
         className
       )}
     >
-      <div className='mx-auto w-full max-w-6xl px-4 pt-24 pb-16 sm:px-6 lg:px-8'>
+      <div
+        className='mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-10
+          sm:px-6 lg:px-8 slide-lock:py-6'
+      >
         {children}
       </div>
     </section>
