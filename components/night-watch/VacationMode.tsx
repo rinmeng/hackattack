@@ -50,10 +50,11 @@ export function VacationMode() {
             : 'Expect nobody home: any motion calls your phone instead of asking.'}
           {vacation &&
             !vacation.callsConfigured &&
-            ' Calls are not set up (see .env.example).'}
+            ` Calls are off until ${vacation.missingEnv.join(', ')} ${vacation.missingEnv.length > 1 ? 'are' : 'is'} set in .env.local.`}
           {last &&
+            vacation?.callsConfigured &&
             ` Last call ${new Date(last.at).toLocaleTimeString()}: ${
-              last.ok ? 'placed' : `failed (${last.error})`
+              last.ok ? 'placed' : `failed: ${last.error}`
             }.`}
         </Text>
       </div>

@@ -34,8 +34,7 @@ function escapeXml(text: string): string {
  */
 export async function placeCall(message: string): Promise<string> {
   const missing = missingTwilioEnv();
-  if (missing.length > 0)
-    throw new Error(`Set ${missing.join(', ')} (see .env.example).`);
+  if (missing.length > 0) throw new Error(`Missing ${missing.join(', ')} in .env.local`);
   const sid = process.env.TWILIO_ACCOUNT_SID!;
   const token = process.env.TWILIO_AUTH_TOKEN!;
   const say = `<Say voice="alice">${escapeXml(message)}</Say>`;

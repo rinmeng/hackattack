@@ -3,7 +3,7 @@ import 'server-only';
 import type { NwEventRow, NwVacationStatus } from '@/lib/types';
 
 import { ALERT_FRESH_MS, VACATION_CALL_COOLDOWN_MS } from './constants';
-import { isTwilioConfigured, placeCall } from './twilio';
+import { isTwilioConfigured, missingTwilioEnv, placeCall } from './twilio';
 
 interface VacationState {
   since: number | null;
@@ -29,6 +29,7 @@ export function vacationStatus(): NwVacationStatus {
     on: s.since !== null,
     since: s.since,
     callsConfigured: isTwilioConfigured(),
+    missingEnv: missingTwilioEnv(),
     lastCall: s.lastCall,
   };
 }

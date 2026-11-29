@@ -158,6 +158,8 @@ export interface NwVacationStatus {
   since: number | null;
   /** All the Twilio env vars are set. */
   callsConfigured: boolean;
+  /** Twilio env vars that are still empty. */
+  missingEnv: string[];
   lastCall: { at: number; ok: boolean; error: string | null } | null;
 }
 
