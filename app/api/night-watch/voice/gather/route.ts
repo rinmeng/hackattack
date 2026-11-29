@@ -36,7 +36,9 @@ export async function POST(request: Request) {
   const session = callSid ? getVoiceSession(callSid) : null;
   if (!session) {
     return twimlResponse(
-      sayHangup('Sorry, this Night Watch check-in expired. Check your dashboard. Goodbye.')
+      sayHangup(
+        'Sorry, this Night Watch check-in expired. Check your dashboard. Goodbye.'
+      )
     );
   }
 
@@ -44,7 +46,9 @@ export async function POST(request: Request) {
   if (userTurns >= VOICE_MAX_TURNS) {
     deleteVoiceSession(callSid);
     return twimlResponse(
-      sayHangup('This check-in has reached its turn limit. Check your dashboard. Goodbye.')
+      sayHangup(
+        'This check-in has reached its turn limit. Check your dashboard. Goodbye.'
+      )
     );
   }
 

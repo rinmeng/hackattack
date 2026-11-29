@@ -73,8 +73,7 @@ export async function placeCall(
   const sid = process.env.TWILIO_ACCOUNT_SID!;
   const token = process.env.TWILIO_AUTH_TOKEN!;
   const base = voiceWebhookBase();
-  const useAlfred =
-    Boolean(base) && isAlfredVoiceConfigured() && Boolean(context?.room);
+  const useAlfred = Boolean(base) && isAlfredVoiceConfigured() && Boolean(context?.room);
 
   const body = new URLSearchParams({
     To: process.env.NIGHT_WATCH_ALERT_PHONE!,
@@ -124,9 +123,12 @@ export async function placeCall(
 }
 
 export function twimlResponse(inner: string): Response {
-  return new Response(`<?xml version="1.0" encoding="UTF-8"?><Response>${inner}</Response>`, {
-    headers: { 'Content-Type': 'text/xml; charset=utf-8' },
-  });
+  return new Response(
+    `<?xml version="1.0" encoding="UTF-8"?><Response>${inner}</Response>`,
+    {
+      headers: { 'Content-Type': 'text/xml; charset=utf-8' },
+    }
+  );
 }
 
 export function sayGather(say: string, gatherUrl: string): string {

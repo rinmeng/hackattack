@@ -84,7 +84,10 @@ async function call(
 /** Places a test call now, whether or not vacation mode is on. */
 export async function testCall(): Promise<NwVacationStatus['lastCall']> {
   const s = state();
-  if (s.lastTestAt !== null && Date.now() - s.lastTestAt < VACATION_TEST_CALL_COOLDOWN_MS) {
+  if (
+    s.lastTestAt !== null &&
+    Date.now() - s.lastTestAt < VACATION_TEST_CALL_COOLDOWN_MS
+  ) {
     s.lastCall = {
       at: Date.now(),
       ok: false,

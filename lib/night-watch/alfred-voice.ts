@@ -29,7 +29,10 @@ function optionsPrompt(room: string): string {
   return `Got it. Based on that alert in the ${room}, say one of these: one, that was me or a false alarm; two, keep watching; three, I need help; or four, call emergency services. Which one?`;
 }
 
-function localReply(session: VoiceSession, userText: string): { say: string; done: boolean } {
+function localReply(
+  session: VoiceSession,
+  userText: string
+): { say: string; done: boolean } {
   const text = userText.toLowerCase();
   if (session.phase === 'safety') {
     const unsafe = /\b(no|not safe|hurt|help|danger|intruder|scared)\b/.test(text);
@@ -136,9 +139,17 @@ Return ONLY JSON: {"say":"...","done":true|false,"phase":"safety"|"options"|"don
   const raw = data.choices?.[0]?.message?.content?.trim();
   if (!raw) return null;
   try {
-    const parsed = JSON.parse(raw) as { say?: string; done?: boolean; phase?: VoicePhase };
+    const parsed = JSON.parse(raw) as {
+      say?: string;
+      done?: boolean;
+      phase?: VoicePhase;
+    };
     if (typeof parsed.say !== 'string' || !parsed.say.trim()) return null;
-    if (parsed.phase === 'safety' || parsed.phase === 'options' || parsed.phase === 'done') {
+    if (
+      parsed.phase === 'safety' ||
+      parsed.phase === 'options' ||
+      parsed.phase === 'done'
+    ) {
       session.phase = parsed.phase;
     } else if (parsed.done) {
       session.phase = 'done';
