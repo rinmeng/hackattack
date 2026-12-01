@@ -1,5 +1,3 @@
-import Link from 'next/link';
-
 import {
   ArrowRight,
   BellRing,
@@ -10,7 +8,6 @@ import {
   HardDrive,
   MicOff,
   Radar,
-  Radio,
   ScanLine,
   Smartphone,
   Wifi,
@@ -173,22 +170,6 @@ export default function Home() {
               moves, and ask you &ldquo;Was this you?&rdquo;. No cameras, and no audio is
               ever recorded.
             </Text>
-            <div
-              className='fade-in-from-bottom flex flex-wrap justify-center gap-3
-                delay-[300ms] lg:justify-start'
-            >
-              <Button size='lg' nativeButton={false} render={<Link href='/dashboard' />}>
-                Open dashboard <ArrowRight />
-              </Button>
-              <Button
-                size='lg'
-                variant='outline'
-                nativeButton={false}
-                render={<Link href='/sensor' />}
-              >
-                <Radio /> Make this device a sensor
-              </Button>
-            </div>
             <dl
               className='fade-in-from-bottom grid w-full max-w-xl grid-cols-2 gap-4
                 border-t pt-6 delay-[400ms] sm:grid-cols-4'
