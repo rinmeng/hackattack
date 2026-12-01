@@ -9,7 +9,6 @@ import {
   GitBranch,
   HardDrive,
   MicOff,
-  PhoneCall,
   Radar,
   Radio,
   ScanLine,
@@ -345,34 +344,17 @@ export default function Home() {
               </li>
             ))}
           </ol>
-          <Reveal
-            index={4}
-            className='flex w-full max-w-4xl items-start gap-4 border bg-background p-6
-              text-left shadow-sm'
-          >
-            <PhoneCall className='mt-1 size-7 shrink-0' />
-            <div className='flex flex-col gap-1.5'>
-              <Text variant='hd-sm' as='h3'>
-                Meet Alfred, your AI voice assistant
-              </Text>
-              <Text variant='muted' size='md'>
-                Turn on vacation mode before a trip. If a sensor picks up movement, Alfred
-                phones you, tells you which room and what it noticed, and talks it through
-                with you to help you decide what&apos;s next: it was you, a false alarm,
-                or time to call for help.
-              </Text>
-            </div>
-          </Reveal>
-          <Reveal index={5} className='flex flex-col items-center gap-3'>
+          <Reveal index={4} className='flex flex-col items-center gap-3'>
             <Button
               size='lg'
               nativeButton={false}
               render={<a href={REPO_URL} target='_blank' rel='noopener noreferrer' />}
             >
-              <Bot /> Get your agents to set this up on GitHub <ArrowRight />
+              <GitBranch /> Open code on GitHub <ArrowRight />
             </Button>
             <Text variant='caption' className='flex items-center gap-1.5'>
-              <GitBranch className='size-3.5' /> github.com/rinmeng/ultrasense
+              <Bot className='size-3.5' /> Get your agents to set this up for you on
+              GitHub
             </Text>
           </Reveal>
         </div>

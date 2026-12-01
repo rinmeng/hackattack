@@ -1,4 +1,4 @@
-import { DoorClosed, MoonStar, Plane } from 'lucide-react';
+import { DoorClosed, MoonStar, PhoneCall, Plane } from 'lucide-react';
 
 import { Reveal } from '@/components/Reveal';
 import { Text } from '@/components/Text';
@@ -77,6 +77,29 @@ export function UseCases() {
           </li>
         ))}
       </ul>
+
+      <Reveal
+        index={cases.length + 1}
+        className='flex items-start gap-4 border bg-card p-6 shadow-sm'
+      >
+        <div
+          className='flex size-12 shrink-0 items-center justify-center border
+            bg-background'
+        >
+          <PhoneCall className='size-6' />
+        </div>
+        <div className='flex flex-col gap-1.5'>
+          <Text variant='hd-sm' as='h3'>
+            Vacation mode on? Alfred picks up the phone.
+          </Text>
+          <Text variant='muted' size='md'>
+            Whenever something moves while vacation mode is on, Alfred, your AI voice
+            assistant, calls you. Alfred tells you which room and what the sensor noticed,
+            checks that you&apos;re safe, and helps you decide what to do next: it was
+            you, a false alarm, or time to call for help.
+          </Text>
+        </div>
+      </Reveal>
     </div>
   );
 }
