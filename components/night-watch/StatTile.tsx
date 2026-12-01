@@ -11,7 +11,7 @@ interface StatTileProps {
 /** A small label/value tile for status readouts. */
 export function StatTile({ label, value, hint, className }: StatTileProps) {
   return (
-    <div className={cn('flex flex-col gap-1 border p-3', className)}>
+    <div className={cn('flex flex-col gap-1 rounded-2xl border p-3', className)}>
       <Text variant='muted' size='xs'>
         {label}
       </Text>

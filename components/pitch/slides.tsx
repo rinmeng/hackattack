@@ -1,6 +1,8 @@
 import Link from 'next/link';
 
-import { BellRing, Phone, Radar, Smartphone } from 'lucide-react';
+import { BellRing, Phone, Radar } from 'lucide-react';
+
+import { PhoneSonarIcon } from '@/components/PhoneSonarIcon';
 
 import { TopographyBackground } from '@/components/animate-ui/backgrounds/topography';
 import { Text } from '@/components/Text';
@@ -131,14 +133,14 @@ function SonarVisual() {
         />
       ))}
       <div
-        className='absolute inset-0 m-auto flex size-20 items-center justify-center border
-          bg-card shadow-lg'
+        className='absolute inset-0 m-auto flex size-20 items-center justify-center
+          rounded-2xl border bg-card shadow-lg'
       >
-        <Smartphone className='size-9' />
+        <PhoneSonarIcon className='size-9' />
       </div>
       <div
-        className='fade-in-from-right absolute right-0 bottom-4 w-64 border bg-card/95 p-4
-          shadow-xl delay-[600ms]'
+        className='fade-in-from-right absolute right-0 bottom-4 w-64 rounded-2xl border
+          bg-card/95 p-4 shadow-xl delay-[600ms]'
       >
         <Text as='p' variant='label' size='lg'>
           Was this you?
@@ -147,8 +149,10 @@ function SonarVisual() {
           Living room · movement toward the sensor
         </Text>
         <div className='grid grid-cols-2 gap-2 text-center text-sm font-medium'>
-          <div className='bg-primary py-1.5 text-primary-foreground'>Yes, me</div>
-          <div className='border py-1.5'>Not me</div>
+          <div className='rounded-full bg-primary py-1.5 text-primary-foreground'>
+            Yes, me
+          </div>
+          <div className='rounded-full border py-1.5'>Not me</div>
         </div>
       </div>
     </div>
@@ -342,7 +346,7 @@ export const PITCH_SLIDES: PitchSlide[] = [
           <ol className='flex flex-col gap-4'>
             {[
               {
-                icon: Smartphone,
+                icon: PhoneSonarIcon,
                 text: 'An old phone on the table runs the sensor page.',
               },
               { icon: Radar, text: 'It scanned this room’s noise for 30 seconds.' },

@@ -41,14 +41,47 @@ export default function OpengraphImage() {
         style={{
           position: 'absolute',
           left: 860,
-          top: 255,
+          top: 245,
           width: 80,
-          height: 120,
-          borderRadius: 16,
+          height: 140,
+          borderRadius: 22,
           border: '4px solid #fafafa',
           background: '#18181b',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '12px 8px 10px',
         }}
-      />
+      >
+        <div
+          style={{
+            width: 22,
+            height: 6,
+            borderRadius: 999,
+            background: 'rgba(250,250,250,0.5)',
+            display: 'flex',
+          }}
+        />
+        <div
+          style={{
+            width: 60,
+            height: 88,
+            borderRadius: 12,
+            background: 'rgba(250,250,250,0.08)',
+            display: 'flex',
+          }}
+        />
+        <div
+          style={{
+            width: 18,
+            height: 4,
+            borderRadius: 999,
+            background: 'rgba(250,250,250,0.35)',
+            display: 'flex',
+          }}
+        />
+      </div>
 
       <div
         style={{

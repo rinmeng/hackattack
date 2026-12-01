@@ -46,32 +46,37 @@ export function UseCases() {
       <ul className='grid gap-6 md:grid-cols-3'>
         {cases.map((item, idx) => (
           <li key={item.title}>
-            <Reveal
-              index={idx + 1}
-              className='flex h-full flex-col gap-4 border bg-card p-6 shadow-sm'
-            >
-              <div className='flex size-12 items-center justify-center border
-                bg-background'>
-                <item.icon className='size-6' />
-              </div>
-              <Text variant='hd-md' as='h3'>
-                {item.title}
-              </Text>
-              <Text variant='muted' size='md' className='flex-1'>
-                {item.description}
-              </Text>
-              {/* Sample alert, decorative */}
+            <Reveal index={idx + 1} className='h-full'>
               <div
-                aria-hidden
-                className='flex items-center gap-2 border bg-background px-3 py-2'
+                className='hover-lift flex h-full flex-col gap-4 rounded-2xl border
+                  bg-card p-6 shadow-sm'
               >
-                <span className='size-2 shrink-0 rounded-full bg-destructive' />
-                <Text size='xs' className='font-medium'>
-                  Was this you?
+                <div
+                  className='flex size-12 items-center justify-center rounded-2xl border
+                    bg-background'
+                >
+                  <item.icon className='size-6' />
+                </div>
+                <Text variant='hd-md' as='h3'>
+                  {item.title}
                 </Text>
-                <Text variant='muted' size='xs' className='ml-auto truncate'>
-                  {item.room} · {item.time}
+                <Text variant='muted' size='md' className='flex-1'>
+                  {item.description}
                 </Text>
+                {/* Sample alert, decorative */}
+                <div
+                  aria-hidden
+                  className='flex items-center gap-2 rounded-full border bg-background
+                    px-3 py-2'
+                >
+                  <span className='size-2 shrink-0 rounded-full bg-destructive' />
+                  <Text size='xs' className='font-medium'>
+                    Was this you?
+                  </Text>
+                  <Text variant='muted' size='xs' className='ml-auto truncate'>
+                    {item.room} · {item.time}
+                  </Text>
+                </div>
               </div>
             </Reveal>
           </li>

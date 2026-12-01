@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
-import { Radio } from 'lucide-react';
+import { CopySensorLink } from '@/components/CopySensorLink';
+import { PhoneSonarIcon } from '@/components/PhoneSonarIcon';
 
 import { AlertCenter } from '@/components/night-watch/AlertCenter';
 import { AnomaliesTab } from '@/components/night-watch/AnomaliesTab';
@@ -41,15 +42,22 @@ export default async function NightWatchPage() {
         <div className='flex flex-col gap-1'>
           <Text variant='hd-lg'>Dashboard</Text>
           <Text variant='muted' size='sm'>
-            Every sensor in your home: live motion, anything louder or busier than its
-            room&apos;s background scan (answer &ldquo;Was this you?&rdquo; here), and
-            whether each device is healthy. Nothing leaves your network; no audio is ever
-            recorded.
+            Watch each room for motion, answer &ldquo;Was this you?&rdquo; when something
+            moves, and check that every sensor is healthy. Start by opening the sensor
+            page on a spare phone or laptop. Nothing leaves your network, and no audio is
+            ever recorded.
           </Text>
         </div>
-        <Button variant='outline' nativeButton={false} render={<Link href='/sensor' />}>
-          <Radio /> Open sensor page
-        </Button>
+        <div className='flex flex-wrap items-center gap-2'>
+          <CopySensorLink />
+          <Button
+            className='btn-sonar'
+            nativeButton={false}
+            render={<Link href='/sensor' />}
+          >
+            <PhoneSonarIcon /> Open sensor page
+          </Button>
+        </div>
       </div>
 
       <StorageBanner storage={data.storage} tokenConfigured={data.tokenConfigured} />
