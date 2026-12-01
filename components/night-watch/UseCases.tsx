@@ -80,23 +80,21 @@ export function UseCases() {
 
       <Reveal
         index={cases.length + 1}
-        className='flex items-start gap-4 border bg-card p-6 shadow-sm'
+        className='flex items-center gap-4 border bg-card p-4 shadow-sm'
       >
         <div
-          className='flex size-12 shrink-0 items-center justify-center border
+          className='flex size-10 shrink-0 items-center justify-center border
             bg-background'
         >
-          <PhoneCall className='size-6' />
+          <PhoneCall className='size-5' />
         </div>
-        <div className='flex flex-col gap-1.5'>
-          <Text variant='hd-sm' as='h3'>
+        <div className='flex flex-col gap-0.5'>
+          <Text variant='hd-xs' as='h3'>
             Vacation mode on? Alfred picks up the phone.
           </Text>
           <Text variant='muted' size='md'>
-            Whenever something moves while vacation mode is on, Alfred, your AI voice
-            assistant, calls you. Alfred tells you which room and what the sensor noticed,
-            checks that you&apos;re safe, and helps you decide what to do next: it was
-            you, a false alarm, or time to call for help.
+            If something moves, your AI voice assistant calls and helps you decide
+            what&apos;s next.
           </Text>
         </div>
       </Reveal>
