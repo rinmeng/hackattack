@@ -90,7 +90,7 @@ export function UseCases() {
         </div>
         <div className='flex flex-col gap-0.5'>
           <Text variant='hd-xs' as='h3'>
-            Vacation mode on? Alfred picks up the phone.
+            Vacation mode on? Alfred calls you.
           </Text>
           <Text variant='muted' size='md'>
             If something moves, your AI voice assistant calls and helps you decide
