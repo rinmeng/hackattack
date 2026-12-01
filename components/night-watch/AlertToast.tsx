@@ -1,4 +1,4 @@
-import { CircleCheckIcon, TriangleAlertIcon } from 'lucide-react';
+import { CircleCheck, TriangleAlert } from 'lucide-react';
 
 import { Text } from '@/components/Text';
 import { Button } from '@/components/ui';
@@ -28,9 +28,9 @@ export function AlertToast({ title, secondsLeft, onYes, onNo }: AlertToastProps)
         className='flex items-center gap-2 animate-in fade-in duration-300'
       >
         {answered ? (
-          <CircleCheckIcon className='size-4 shrink-0 text-primary' />
+          <CircleCheck className='size-4 shrink-0 text-primary' />
         ) : (
-          <TriangleAlertIcon className='size-4 shrink-0 text-destructive' />
+          <TriangleAlert className='size-4 shrink-0 text-destructive' />
         )}
         <Text variant='label' size='sm'>
           {answered ? 'Yes, me' : title}

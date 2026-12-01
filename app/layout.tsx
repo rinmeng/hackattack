@@ -74,6 +74,7 @@ export default function RootLayout({
   return (
     <html
       lang='en'
+      suppressHydrationWarning
       className={cn(
         'font-sans',
         inter.variable,
@@ -81,12 +82,17 @@ export default function RootLayout({
         geistMono.variable
       )}
     >
-      <body className='antialiased'>
+      <body className='antialiased' suppressHydrationWarning>
         {/* `pnpm dev:demo` sets DEMO_MODE=1. Next 16 still shows its "Issues" badge with
             devIndicators off, so hide the whole dev overlay while presenting. */}
         {process.env.DEMO_MODE === '1' && <style>{'nextjs-portal{display:none}'}</style>}
         <AuthProvider>
-          <ThemeProvider attribute='class' defaultTheme='system' enableSystem>
+          <ThemeProvider
+            attribute='class'
+            defaultTheme='system'
+            enableSystem
+            disableTransitionOnChange
+          >
             <ToastProvider>
               <Navbar />
               <main>{children}</main>

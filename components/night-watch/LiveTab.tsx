@@ -1,16 +1,19 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 
-import { Activity, Loader2, Mic, Radio, RotateCcw, Waves, WifiOff } from 'lucide-react';
+import { Loader2, Mic, RotateCcw } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 
+import { CopySensorLink } from '@/components/CopySensorLink';
 import { EmptyState } from '@/components/EmptyState';
 import { VelocityTrace } from '@/components/night-watch/VelocityTrace';
+import { PhoneSonarIcon, PhoneSonarMark } from '@/components/PhoneSonarIcon';
+import { SensorStatus } from '@/components/SensorStatus';
 import { StatTile } from '@/components/night-watch/StatTile';
 import { Text } from '@/components/Text';
 import {
-  Badge,
   Button,
   Card,
   CardContent,
@@ -121,9 +124,21 @@ export function LiveTab({ activity }: LiveTabProps) {
   if (devices.length === 0) {
     return (
       <EmptyState
-        icon={Radio}
-        title='No sensors yet'
-        description='Open /sensor on an old laptop or phone, or run the simulator.'
+        media={<PhoneSonarMark pulsing />}
+        title='Waiting for a sensor'
+        description='Open the sensor page on a spare phone or laptop, or copy the link and open it there.'
+        action={
+          <div className='flex flex-wrap justify-center gap-2'>
+            <Button
+              className='btn-sonar'
+              nativeButton={false}
+              render={<Link href='/sensor' />}
+            >
+              <PhoneSonarIcon /> Open sensor page
+            </Button>
+            <CopySensorLink />
+          </div>
+        }
       />
     );
   }
@@ -162,17 +177,13 @@ export function LiveTab({ activity }: LiveTabProps) {
           return (
             <Card
               key={d.device.id}
-              className={`fade-in-from-bottom ${getDelayClass(i)}
+              className={`hover-lift fade-in-from-bottom ${getDelayClass(i)}
               ${d.active ? 'border-destructive' : ''}`}
             >
               <CardHeader>
                 <CardTitle className='flex items-center justify-between gap-2'>
                   <span className='flex items-center gap-2'>
-                    {d.active ? (
-                      <Activity className='size-4 text-destructive' />
-                    ) : (
-                      <Waves className='size-4' />
-                    )}
+                    <PhoneSonarIcon className='size-4' />
                     {deviceTitle(d.device)}
                   </span>
                   <span className='flex items-center gap-2'>
@@ -206,13 +217,24 @@ export function LiveTab({ activity }: LiveTabProps) {
                     )}
                     {!connected ? (
                       // This dashboard lost the server, so the device's state is unknown.
-                      <Badge variant='outline'>No signal</Badge>
+                      <SensorStatus kind='offline' label='No signal' />
                     ) : d.online ? (
-                      <Badge>{d.active ? 'Active' : 'Online'}</Badge>
+                      scanning(d) ? (
+                        <SensorStatus kind='busy' label='Learning the room…' />
+                      ) : d.active ? (
+                        <SensorStatus
+                          kind='motion'
+                          label='Motion detected!'
+                          detail={d.latest ? fmtAgo(d.latest.ts, serverTime) : undefined}
+                        />
+                      ) : (
+                        <SensorStatus kind='listening' label='Listening' />
+                      )
                     ) : (
-                      <Badge variant='destructive'>
-                        <WifiOff /> Disconnected
-                      </Badge>
+                      <SensorStatus
+                        kind='offline'
+                        label={d.armed ? 'Armed, not running' : 'Disconnected'}
+                      />
                     )}
                   </span>
                 </CardTitle>

@@ -5,14 +5,14 @@ import {
   BellRing,
   CameraOff,
   ChevronDown,
-  HardDrive,
+  HouseWifi,
   MicOff,
   Radar,
-  Radio,
-  ScanLine,
-  Smartphone,
-  Wifi,
+  ScanSearch,
 } from 'lucide-react';
+
+import { PhoneSonarIcon } from '@/components/PhoneSonarIcon';
+import { ScrollProgress } from '@/components/ScrollProgress';
 
 import { TopographyBackground } from '@/components/animate-ui/backgrounds/topography';
 import { HeroSonar } from '@/components/night-watch/HeroSonar';
@@ -65,13 +65,13 @@ const heroStats = [
 
 const steps = [
   {
-    icon: Smartphone,
+    icon: PhoneSonarIcon,
     title: 'Place a sensor',
     description:
       'Open the sensor page on an old phone or laptop and leave it in a room that should be empty: overnight, at work, or while you’re on vacation. No app to install.',
   },
   {
-    icon: ScanLine,
+    icon: ScanSearch,
     title: 'It learns the room',
     description:
       'For 30 seconds it scans the room’s background noise, so a humming fridge or a fan isn’t mistaken for someone. Then the sonar starts watching.',
@@ -98,13 +98,13 @@ const privacy = [
       'Each device turns sound into a few numbers every 100 ms. Raw audio is never stored or sent, so there’s nothing to leak.',
   },
   {
-    icon: Wifi,
+    icon: HouseWifi,
     title: 'Stays on your network',
     description:
       'Sensors talk to your dashboard over your own local network. No third-party services are involved.',
   },
   {
-    icon: HardDrive,
+    icon: PhoneSonarIcon,
     title: 'Hardware you already own',
     description:
       'Any device with a speaker, a microphone and a browser can be a sensor. Give the phone in your drawer a new job.',
@@ -120,6 +120,7 @@ const startSteps = [
 export default function Home() {
   return (
     <SlideDeck>
+      <ScrollProgress />
       <script
         type='application/ld+json'
         // Escape "<" so the JSON can't close the script tag early.
@@ -181,9 +182,10 @@ export default function Home() {
                 size='lg'
                 variant='outline'
                 nativeButton={false}
+                className='btn-sonar'
                 render={<Link href='/sensor' />}
               >
-                <Radio /> Make this device a sensor
+                <PhoneSonarIcon /> Make this device a sensor
               </Button>
             </div>
             <dl
@@ -229,11 +231,14 @@ export default function Home() {
             />
             {steps.map((step, idx) => (
               <li key={step.title} className='relative'>
-                <Reveal index={idx + 1} className='flex flex-col gap-5'>
+                <Reveal
+                  index={idx + 1}
+                  className='hover-lift flex flex-col gap-5 rounded-2xl p-1'
+                >
                   <div className='flex items-center gap-4'>
                     <div
-                      className='flex size-14 items-center justify-center border
-                        bg-background shadow-sm'
+                      className='flex size-14 items-center justify-center rounded-2xl
+                        border bg-background shadow-sm'
                     >
                       <step.icon className='size-7' />
                     </div>
@@ -288,7 +293,11 @@ export default function Home() {
           <ul className='flex flex-col divide-y'>
             {privacy.map((item, idx) => (
               <li key={item.title}>
-                <Reveal index={idx + 1} from='right' className='flex gap-5 py-5'>
+                <Reveal
+                  index={idx + 1}
+                  from='right'
+                  className='hover-lift flex gap-5 rounded-2xl py-5'
+                >
                   <item.icon className='mt-1 size-8 shrink-0' />
                   <div className='flex flex-col gap-1.5'>
                     <Text variant='hd-sm' as='h3'>
@@ -310,8 +319,8 @@ export default function Home() {
         <div className='flex flex-col items-center gap-8 text-center'>
           <Reveal className='flex flex-col items-center gap-5'>
             <div
-              className='flex size-16 items-center justify-center border bg-background
-                shadow-sm'
+              className='flex size-16 items-center justify-center rounded-2xl border
+                bg-background shadow-sm'
             >
               <Radar className='size-8' />
             </div>
@@ -325,24 +334,30 @@ export default function Home() {
           <ol className='grid w-full max-w-4xl gap-4 sm:grid-cols-3'>
             {startSteps.map((step, idx) => (
               <li key={step}>
-                <Reveal
-                  index={idx + 1}
-                  className='flex h-full flex-col items-center gap-2 border bg-background
-                    p-6 shadow-sm'
-                >
-                  <Text variant='hd-lg' as='span' className='font-mono font-semibold'>
-                    {idx + 1}
-                  </Text>
-                  <Text variant='muted' size='md'>
-                    {step}
-                  </Text>
+                <Reveal index={idx + 1} className='h-full'>
+                  <div
+                    className='hover-lift flex h-full flex-col items-center gap-2
+                      rounded-2xl border bg-background p-6 shadow-sm'
+                  >
+                    <Text variant='hd-lg' as='span' className='font-mono font-semibold'>
+                      {idx + 1}
+                    </Text>
+                    <Text variant='muted' size='md'>
+                      {step}
+                    </Text>
+                  </div>
                 </Reveal>
               </li>
             ))}
           </ol>
           <Reveal index={4} className='flex flex-wrap justify-center gap-3'>
-            <Button size='lg' nativeButton={false} render={<Link href='/sensor' />}>
-              <Radio /> Start a sensor
+            <Button
+              size='lg'
+              className='btn-sonar'
+              nativeButton={false}
+              render={<Link href='/sensor' />}
+            >
+              <PhoneSonarIcon /> Start a sensor
             </Button>
             <Button
               size='lg'

@@ -47,7 +47,8 @@ export function SlideDots({ slides }: SlideDotsProps) {
               e.preventDefault();
               document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
             }}
-            className='group flex items-center justify-end gap-2 py-1'
+            className='group flex items-center justify-end gap-2 py-1 active:scale-[0.98]
+              motion-reduce:active:scale-100'
           >
             <span
               className='pointer-events-none text-xs text-muted-foreground opacity-0
@@ -60,8 +61,9 @@ export function SlideDots({ slides }: SlideDotsProps) {
               className={cn(
                 'block transition-all',
                 current
-                  ? 'h-6 w-2 bg-foreground'
-                  : 'size-2 bg-muted-foreground/40 group-hover:bg-muted-foreground'
+                  ? 'h-6 w-2 rounded-full bg-foreground'
+                  : `size-2 rounded-full bg-muted-foreground/40
+                    group-hover:bg-muted-foreground`
               )}
             />
           </a>
