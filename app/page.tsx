@@ -1,14 +1,13 @@
-import Link from 'next/link';
-
 import {
   ArrowRight,
   BellRing,
+  Bot,
   CameraOff,
   ChevronDown,
+  GitBranch,
   HardDrive,
   MicOff,
   Radar,
-  Radio,
   ScanLine,
   Smartphone,
   Wifi,
@@ -23,7 +22,7 @@ import { Slide, SlideDeck } from '@/components/Slide';
 import { SlideDots } from '@/components/SlideDots';
 import { Text } from '@/components/Text';
 import { Button } from '@/components/ui';
-import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '@/config/site';
+import { REPO_URL, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '@/config/site';
 
 // Structured data so search engines can describe the app in results.
 const jsonLd = {
@@ -43,6 +42,7 @@ const jsonLd = {
     'No audio recorded or uploaded',
     'Runs on your local network',
     '“Was this you?” alerts with an answer log',
+    'Alfred, an AI voice assistant that calls you and helps you decide what’s next',
   ],
 };
 
@@ -80,7 +80,7 @@ const steps = [
     icon: BellRing,
     title: '“Was this you?”',
     description:
-      'When the sonar picks up movement, the dashboard asks. Answer “Yes, me” or “Not me”. Every answer is kept as a log you can look back on.',
+      'When the sonar picks up movement, the dashboard asks. Answer “Yes, me” or “Not me”. Every answer is kept as a log you can look back on. Away on a trip? Alfred calls you instead.',
   },
 ];
 
@@ -112,9 +112,9 @@ const privacy = [
 ];
 
 const startSteps = [
-  'Open the sensor page on the spare device',
-  'Press Start and step back for the room scan',
-  'Watch it appear live on the dashboard',
+  'Point your coding agent at the repository',
+  'Let it install, configure and run Ultrasense on your machine',
+  'Open the sensor page on a spare device and you’re watching',
 ];
 
 export default function Home() {
@@ -170,22 +170,6 @@ export default function Home() {
               moves, and ask you &ldquo;Was this you?&rdquo;. No cameras, and no audio is
               ever recorded.
             </Text>
-            <div
-              className='fade-in-from-bottom flex flex-wrap justify-center gap-3
-                delay-[300ms] lg:justify-start'
-            >
-              <Button size='lg' nativeButton={false} render={<Link href='/dashboard' />}>
-                Open dashboard <ArrowRight />
-              </Button>
-              <Button
-                size='lg'
-                variant='outline'
-                nativeButton={false}
-                render={<Link href='/sensor' />}
-              >
-                <Radio /> Make this device a sensor
-              </Button>
-            </div>
             <dl
               className='fade-in-from-bottom grid w-full max-w-xl grid-cols-2 gap-4
                 border-t pt-6 delay-[400ms] sm:grid-cols-4'
@@ -319,7 +303,8 @@ export default function Home() {
               Got a spare device?
             </Text>
             <Text variant='muted' size='lg' className='max-w-xl'>
-              Put it to work tonight, or before your next trip. It takes about a minute.
+              Ultrasense runs on your own network, so the dashboard and sensors are set up
+              locally. Get your agents to set it up for you from GitHub.
             </Text>
           </Reveal>
           <ol className='grid w-full max-w-4xl gap-4 sm:grid-cols-3'>
@@ -340,18 +325,18 @@ export default function Home() {
               </li>
             ))}
           </ol>
-          <Reveal index={4} className='flex flex-wrap justify-center gap-3'>
-            <Button size='lg' nativeButton={false} render={<Link href='/sensor' />}>
-              <Radio /> Start a sensor
-            </Button>
+          <Reveal index={4} className='flex flex-col items-center gap-3'>
             <Button
               size='lg'
-              variant='outline'
               nativeButton={false}
-              render={<Link href='/dashboard' />}
+              render={<a href={REPO_URL} target='_blank' rel='noopener noreferrer' />}
             >
-              Open dashboard <ArrowRight />
+              <GitBranch /> Open code on GitHub <ArrowRight />
             </Button>
+            <Text variant='caption' className='flex items-center gap-1.5'>
+              <Bot className='size-3.5' /> Get your agents to set this up for you on
+              GitHub
+            </Text>
           </Reveal>
         </div>
       </Slide>

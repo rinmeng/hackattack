@@ -1,4 +1,4 @@
-import { DoorClosed, MoonStar, Plane } from 'lucide-react';
+import { DoorClosed, MoonStar, PhoneCall, Plane } from 'lucide-react';
 
 import { Reveal } from '@/components/Reveal';
 import { Text } from '@/components/Text';
@@ -77,6 +77,27 @@ export function UseCases() {
           </li>
         ))}
       </ul>
+
+      <Reveal
+        index={cases.length + 1}
+        className='flex items-center gap-4 border bg-card p-4 shadow-sm'
+      >
+        <div
+          className='flex size-10 shrink-0 items-center justify-center border
+            bg-background'
+        >
+          <PhoneCall className='size-5' />
+        </div>
+        <div className='flex flex-col gap-0.5'>
+          <Text variant='hd-xs' as='h3'>
+            Vacation mode on? Alfred calls you.
+          </Text>
+          <Text variant='muted' size='md'>
+            If something moves, your AI voice assistant calls and helps you decide
+            what&apos;s next.
+          </Text>
+        </div>
+      </Reveal>
     </div>
   );
 }
