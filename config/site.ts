@@ -30,3 +30,6 @@ export const SITE_URL = (
     ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
     : 'http://localhost:3000')
 ).replace(/\/$/, '');
+
+/** Source repository; the dashboard and sensors run locally, so setup starts here. */
+export const REPO_URL = 'https://github.com/rinmeng/ultrasense';
